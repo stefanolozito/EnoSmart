@@ -143,3 +143,31 @@ def lista_enologi(
             "ORDER BY id ASC"
         )
         return cur.fetchall()
+
+
+class StatoUtenteRequest(BaseModel):
+    attivo: bool
+
+
+@router.patch("/enologi/{utente_id}/stato", response_model=UtenteResponse)
+def aggiorna_stato_enologo(
+    utente_id: int,
+    dati: StatoUtenteRequest,
+    _: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE utenti "
+                "SET attivo = %s, "
+                "    disattivato_il = CASE WHEN %s THEN NULL ELSE COALESCE(disattivato_il, NOW()) END "
+                "WHERE id = %s AND ruolo = 'ENOLOGO' AND anonimizzato_il IS NULL "
+                "RETURNING id, email, nome, cognome, ruolo, attivo",
+                (dati.attivo, dati.attivo, utente_id),
+            )
+            utente = cur.fetchone()
+
+    if not utente:
+        raise HTTPException(status_code=404, detail="Enologo non trovato o gia anonimizzato")
+    return utente
