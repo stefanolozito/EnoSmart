@@ -62,6 +62,40 @@ export default function NuovoEnologoForm({ onCreato }) {
             />
           </div>
         </div>
+        <div className="form-grid">
+          <div className="form-field">
+            <label htmlFor="enologo-email">Email</label>
+            <input
+              id="enologo-email"
+              type="email"
+              value={form.email}
+              onChange={(e) => aggiornaCampo("email", e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="enologo-password">Password iniziale</label>
+            <input
+              id="enologo-password"
+              type="password"
+              value={form.password}
+              onChange={(e) => aggiornaCampo("password", e.target.value)}
+              minLength={8}
+              required
+            />
+          </div>
+        </div>
+
+        {errore && (
+          <p className="form-error" role="alert">
+            {errore}
+          </p>
+        )}
+
+        <button className="btn-primary" type="submit" disabled={caricamento}>
+          {caricamento ? "Registrazione in corso..." : "Registra enologo"}
+        </button>
       </form>
     </section>
   );
