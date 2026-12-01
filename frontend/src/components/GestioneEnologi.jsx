@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listaEnologi } from "../api/auth.js";
+import { aggiornaStatoEnologo, listaEnologi } from "../api/auth.js";
 import NuovoEnologoForm from "./NuovoEnologoForm.jsx";
 
 export default function GestioneEnologi() {
@@ -18,6 +18,18 @@ export default function GestioneEnologi() {
     setEnologi((prev) => [...prev, nuovo]);
   }
 
+  async function handleCambiaStato(enologo) {
+    setErrore("");
+    try {
+      const aggiornato = await aggiornaStatoEnologo(enologo.id, !enologo.attivo);
+      setEnologi((prev) =>
+        prev.map((item) => (item.id === aggiornato.id ? aggiornato : item))
+      );
+    } catch (err) {
+      setErrore(err.message || "Impossibile aggiornare lo stato");
+    }
+  }
+
   return (
     <div className="manager-stack">
       <NuovoEnologoForm onCreato={handleCreato} />
@@ -26,6 +38,35 @@ export default function GestioneEnologi() {
         <h2 className="panel-title">Enologi registrati ({enologi.length})</h2>
         {errore && <p className="form-error" role="alert">{errore}</p>}
         {caricamento && <p className="muted-text">Caricamento in corso...</p>}
+
+        {!caricamento && enologi.length === 0 && (
+          <p className="muted-text">Nessun enologo registrato.</p>
+        )}
+
+        {enologi.length > 0 && (
+          <ul className="enologi-list">
+            {enologi.map((e) => (
+              <li key={e.id} className="enologo-row">
+                <div>
+                  <strong>{e.nome} {e.cognome}</strong>
+                  <div className="muted-text">{e.email}</div>
+                </div>
+                <div className="enologo-actions">
+                  <span className={e.attivo ? "badge badge-ok" : "badge badge-off"}>
+                    {e.attivo ? "Attivo" : "Disattivato"}
+                  </span>
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={() => handleCambiaStato(e)}
+                  >
+                    {e.attivo ? "Revoca accesso" : "Riabilita"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
