@@ -2,7 +2,13 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 
-from app.auth import crea_access_token, hash_password, verifica_password
+from app.auth import (
+    crea_access_token,
+    get_utente_corrente,
+    hash_password,
+    richiedi_ruolo,
+    verifica_password,
+)
 from app.db import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -93,3 +99,33 @@ def login(dati: LoginRequest, conn: psycopg.Connection = Depends(get_db)):
 
     token = crea_access_token(utente["id"], utente["ruolo"])
     return {"access_token": token, "utente": utente}
+
+
+@router.get("/me", response_model=UtenteResponse)
+def profilo_corrente(utente: dict = Depends(get_utente_corrente)):
+    return utente
+
+
+@router.post("/enologi", response_model=UtenteResponse, status_code=201)
+def crea_enologo(
+    dati: CreaUtenteRequest,
+    _: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.transaction():
+        with conn.cursor() as cur:
+            try:
+                cur.execute(
+                    "INSERT INTO utenti (email, password_hash, nome, cognome, ruolo) "
+                    "VALUES (%s, %s, %s, %s, 'ENOLOGO') "
+                    "RETURNING id, email, nome, cognome, ruolo, attivo",
+                    (
+                        dati.email.lower(),
+                        hash_password(dati.password),
+                        dati.nome.strip(),
+                        dati.cognome.strip(),
+                    ),
+                )
+            except psycopg.errors.UniqueViolation:
+                raise HTTPException(status_code=409, detail="Email gia registrata")
+            return cur.fetchone()
