@@ -28,9 +28,41 @@ export default function NuovoEnologoForm({ onCreato }) {
     }
   }
 
+  function aggiornaCampo(campo, valore) {
+    setForm((prev) => ({ ...prev, [campo]: valore }));
+  }
+
   return (
     <section className="panel-card">
       <h2 className="panel-title">Registra nuovo enologo</h2>
+
+      <form onSubmit={handleSubmit}>
+        <div className="form-grid">
+          <div className="form-field">
+            <label htmlFor="enologo-nome">Nome</label>
+            <input
+              id="enologo-nome"
+              type="text"
+              value={form.nome}
+              onChange={(e) => aggiornaCampo("nome", e.target.value)}
+              maxLength={100}
+              required
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="enologo-cognome">Cognome</label>
+            <input
+              id="enologo-cognome"
+              type="text"
+              value={form.cognome}
+              onChange={(e) => aggiornaCampo("cognome", e.target.value)}
+              maxLength={100}
+              required
+            />
+          </div>
+        </div>
+      </form>
     </section>
   );
 }
