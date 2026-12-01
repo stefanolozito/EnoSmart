@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
-import { aggiornaStatoEnologo, listaEnologi } from "../api/auth.js";
+import {
+  aggiornaStatoEnologo,
+  anonimizzaUtentiGdpr,
+  listaEnologi,
+} from "../api/auth.js";
 import NuovoEnologoForm from "./NuovoEnologoForm.jsx";
 
 export default function GestioneEnologi() {
   const [enologi, setEnologi] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState("");
+  const [messaggioGdpr, setMessaggioGdpr] = useState("");
 
   useEffect(() => {
     listaEnologi()
@@ -30,12 +35,36 @@ export default function GestioneEnologi() {
     }
   }
 
+  async function handleAnonimizzaGdpr() {
+    setErrore("");
+    setMessaggioGdpr("");
+    try {
+      const res = await anonimizzaUtentiGdpr();
+      setMessaggioGdpr(`Utenti anonimizzati: ${res.utenti_anonimizzati}`);
+      if (res.utenti_anonimizzati > 0) {
+        setEnologi(await listaEnologi());
+      }
+    } catch (err) {
+      setErrore(err.message || "Errore durante l'anonimizzazione GDPR");
+    }
+  }
+
   return (
     <div className="manager-stack">
       <NuovoEnologoForm onCreato={handleCreato} />
 
       <section className="panel-card">
-        <h2 className="panel-title">Enologi registrati ({enologi.length})</h2>
+        <div className="panel-header">
+          <h2 className="panel-title">Enologi registrati ({enologi.length})</h2>
+          <button
+            className="btn-secondary"
+            type="button"
+            onClick={handleAnonimizzaGdpr}
+          >
+            Anonimizza scaduti (GDPR)
+          </button>
+        </div>
+        {messaggioGdpr && <p className="muted-text">{messaggioGdpr}</p>}
         {errore && <p className="form-error" role="alert">{errore}</p>}
         {caricamento && <p className="muted-text">Caricamento in corso...</p>}
 
