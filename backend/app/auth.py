@@ -3,9 +3,14 @@ from typing import Any
 
 import bcrypt
 import jwt
-from fastapi import HTTPException, status
+import psycopg
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import settings
+from app.db import get_db
+
+bearer_scheme = HTTPBearer()
 
 
 def hash_password(password: str) -> str:
@@ -49,3 +54,36 @@ def decodifica_access_token(token: str) -> dict[str, Any]:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token non valido",
         )
+
+
+def get_utente_corrente(
+    credenziali: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    conn: psycopg.Connection = Depends(get_db),
+) -> dict[str, Any]:
+    payload = decodifica_access_token(credenziali.credentials)
+    try:
+        utente_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token non valido",
+        )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, email, nome, cognome, ruolo, attivo
+            FROM utenti
+            WHERE id = %s
+            """,
+            (utente_id,),
+        )
+        utente = cur.fetchone()
+
+    if not utente or not utente["attivo"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Utente non trovato o disattivato",
+        )
+
+    return utente
