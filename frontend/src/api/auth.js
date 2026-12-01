@@ -1,0 +1,59 @@
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const TOKEN_KEY = "enosmart_token";
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function salvaToken(token) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function rimuoviToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export async function richiestaApi(path, opzioni = {}) {
+  const res = await fetch(`${API_URL}${path}`, opzioni);
+  const data = await res.json().catch(() => ({})); // converte la risposta in json
+  if (!res.ok) {
+    throw new Error(data.detail || "Errore nella richiesta al server");
+  }
+  return data;
+}
+
+export async function login(email, password) {
+  const data = await richiestaApi("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (data.access_token) {
+    salvaToken(data.access_token);
+  }
+  return data;
+}
+
+export function getProfilo(token = getToken()) {
+  return richiestaApi("/auth/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function cambiaPassword(passwordAttuale, nuovaPassword, token = getToken()) {
+  return richiestaApi("/auth/cambia-password", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      password_attuale: passwordAttuale,
+      nuova_password: nuovaPassword,
+    }),
+  });
+}
+
+export function logout() {
+  rimuoviToken();
+}
