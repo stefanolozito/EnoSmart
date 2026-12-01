@@ -9,7 +9,7 @@ from app.auth import (
     richiedi_ruolo,
     verifica_password,
 )
-from app.db import get_db
+from app.db import anonimizza_utenti_scaduti, get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -171,3 +171,12 @@ def aggiorna_stato_enologo(
     if not utente:
         raise HTTPException(status_code=404, detail="Enologo non trovato o gia anonimizzato")
     return utente
+
+
+@router.post("/gdpr/anonimizza")
+def esegui_anonimizzazione_gdpr(
+    _: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    anonimizzati = anonimizza_utenti_scaduti(conn, giorni=30)
+    return {"utenti_anonimizzati": anonimizzati}
