@@ -15,7 +15,7 @@ export function rimuoviToken() {
 
 export async function richiestaApi(path, opzioni = {}) {
   const res = await fetch(`${API_URL}${path}`, opzioni);
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => ({})); // converte la risposta in json
   if (!res.ok) {
     throw new Error(data.detail || "Errore nella richiesta al server");
   }
