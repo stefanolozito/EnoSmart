@@ -2,7 +2,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 
-from app.auth import hash_password
+from app.auth import crea_access_token, hash_password, verifica_password
 from app.db import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -74,3 +74,22 @@ def setup_manager(
                 )
 
             return cur.fetchone()
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(dati: LoginRequest, conn: psycopg.Connection = Depends(get_db)):
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, email, password_hash, nome, cognome, ruolo, attivo "
+            "FROM utenti WHERE email = %s",
+            (dati.email.lower(),),
+        )
+        utente = cur.fetchone()
+
+    if not utente or not verifica_password(dati.password, utente["password_hash"]):
+        raise HTTPException(status_code=401, detail="Credenziali non valide")
+    if not utente["attivo"]:
+        raise HTTPException(status_code=403, detail="Account disattivato")
+
+    token = crea_access_token(utente["id"], utente["ruolo"])
+    return {"access_token": token, "utente": utente}
