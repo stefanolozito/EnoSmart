@@ -39,3 +39,21 @@ export function getProfilo(token = getToken()) {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+export function cambiaPassword(passwordAttuale, nuovaPassword, token = getToken()) {
+  return richiestaApi("/auth/cambia-password", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      password_attuale: passwordAttuale,
+      nuova_password: nuovaPassword,
+    }),
+  });
+}
+
+export function logout() {
+  rimuoviToken();
+}
