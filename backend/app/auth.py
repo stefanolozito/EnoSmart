@@ -72,7 +72,7 @@ def get_utente_corrente(
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT id, email, nome, cognome, ruolo, attivo
+            SELECT id, email, nome, cognome, ruolo, attivo, cambio_password_richiesto
             FROM utenti
             WHERE id = %s
             """,
