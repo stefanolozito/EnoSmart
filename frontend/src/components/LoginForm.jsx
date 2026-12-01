@@ -25,6 +25,41 @@ export default function LoginForm({ onLoginSuccess }) {
     <section className="auth-card">
       <h1 className="auth-title">EnoSmart</h1>
       <p className="auth-subtitle">Accedi alla piattaforma gestionale di cantina</p>
+      <form onSubmit={handleSubmit}>
+        <div className="form-field">
+          <label htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="login-password">Password</label>
+          <input
+            id="login-password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </div>
+
+        {errore && (
+          <p className="form-error" role="alert">
+            {errore}
+          </p>
+        )}
+
+        <button className="btn-primary" type="submit" disabled={caricamento}>
+          {caricamento ? "Accesso in corso..." : "Accedi"}
+        </button>
+      </form>
     </section>
   );
 }
