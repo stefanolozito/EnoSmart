@@ -33,6 +33,7 @@ class UtenteResponse(BaseModel):
     cognome: str
     ruolo: str
     attivo: bool
+    cambio_password_richiesto: bool = False
 
 
 class TokenResponse(BaseModel):
@@ -64,7 +65,7 @@ def setup_manager(
                     """
                     INSERT INTO utenti (email, password_hash, nome, cognome, ruolo)
                     VALUES (%s, %s, %s, %s, 'MANAGER')
-                    RETURNING id, email, nome, cognome, ruolo, attivo
+                    RETURNING id, email, nome, cognome, ruolo, attivo, cambio_password_richiesto
                     """,
                     (
                         dati.email.lower(),
@@ -86,7 +87,7 @@ def setup_manager(
 def login(dati: LoginRequest, conn: psycopg.Connection = Depends(get_db)):
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id, email, password_hash, nome, cognome, ruolo, attivo "
+            "SELECT id, email, password_hash, nome, cognome, ruolo, attivo, cambio_password_richiesto "
             "FROM utenti WHERE email = %s",
             (dati.email.lower(),),
         )
@@ -116,9 +117,9 @@ def crea_enologo(
         with conn.cursor() as cur:
             try:
                 cur.execute(
-                    "INSERT INTO utenti (email, password_hash, nome, cognome, ruolo) "
-                    "VALUES (%s, %s, %s, %s, 'ENOLOGO') "
-                    "RETURNING id, email, nome, cognome, ruolo, attivo",
+                    "INSERT INTO utenti (email, password_hash, nome, cognome, ruolo, cambio_password_richiesto) "
+                    "VALUES (%s, %s, %s, %s, 'ENOLOGO', TRUE) "
+                    "RETURNING id, email, nome, cognome, ruolo, attivo, cambio_password_richiesto",
                     (
                         dati.email.lower(),
                         hash_password(dati.password),
@@ -138,7 +139,7 @@ def lista_enologi(
 ):
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id, email, nome, cognome, ruolo, attivo "
+            "SELECT id, email, nome, cognome, ruolo, attivo, cambio_password_richiesto "
             "FROM utenti WHERE ruolo = 'ENOLOGO' AND anonimizzato_il IS NULL "
             "ORDER BY id ASC"
         )
@@ -163,7 +164,7 @@ def aggiorna_stato_enologo(
                 "SET attivo = %s, "
                 "    disattivato_il = CASE WHEN %s THEN NULL ELSE COALESCE(disattivato_il, NOW()) END "
                 "WHERE id = %s AND ruolo = 'ENOLOGO' AND anonimizzato_il IS NULL "
-                "RETURNING id, email, nome, cognome, ruolo, attivo",
+                "RETURNING id, email, nome, cognome, ruolo, attivo, cambio_password_richiesto",
                 (dati.attivo, dati.attivo, utente_id),
             )
             utente = cur.fetchone()
@@ -199,8 +200,10 @@ def cambia_password(
             riga = cur.fetchone()
             if not riga or not verifica_password(dati.password_attuale, riga["password_hash"]):
                 raise HTTPException(status_code=400, detail="Password attuale non corretta")
+            if dati.nuova_password == dati.password_attuale:
+                raise HTTPException(status_code=400, detail="La nuova password deve essere diversa da quella attuale")
             cur.execute(
-                "UPDATE utenti SET password_hash = %s WHERE id = %s",
+                "UPDATE utenti SET password_hash = %s, cambio_password_richiesto = FALSE WHERE id = %s",
                 (hash_password(dati.nuova_password), utente["id"]),
             )
     return {"detail": "Password aggiornata con successo"}
