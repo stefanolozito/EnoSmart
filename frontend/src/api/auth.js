@@ -13,11 +13,21 @@ export function rimuoviToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+function estraiMessaggioErrore(data) {
+  if (typeof data.detail === "string") {
+    return data.detail;
+  }
+  if (Array.isArray(data.detail) && data.detail.length > 0) {
+    return data.detail[0]?.msg || "Dati inseriti non validi";
+  }
+  return "Errore nella richiesta al server";
+}
+
 export async function richiestaApi(path, opzioni = {}) {
   const res = await fetch(`${API_URL}${path}`, opzioni);
   const data = await res.json().catch(() => ({})); // converte la risposta in json
   if (!res.ok) {
-    throw new Error(data.detail || "Errore nella richiesta al server");
+    throw new Error(estraiMessaggioErrore(data));
   }
   return data;
 }
