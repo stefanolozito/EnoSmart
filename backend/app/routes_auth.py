@@ -129,3 +129,17 @@ def crea_enologo(
             except psycopg.errors.UniqueViolation:
                 raise HTTPException(status_code=409, detail="Email gia registrata")
             return cur.fetchone()
+
+
+@router.get("/enologi", response_model=list[UtenteResponse])
+def lista_enologi(
+    _: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, email, nome, cognome, ruolo, attivo "
+            "FROM utenti WHERE ruolo = 'ENOLOGO' AND anonimizzato_il IS NULL "
+            "ORDER BY id ASC"
+        )
+        return cur.fetchall()
