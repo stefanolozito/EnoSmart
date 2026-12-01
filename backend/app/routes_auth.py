@@ -180,3 +180,27 @@ def esegui_anonimizzazione_gdpr(
 ):
     anonimizzati = anonimizza_utenti_scaduti(conn, giorni=30)
     return {"utenti_anonimizzati": anonimizzati}
+
+
+class CambiaPasswordRequest(BaseModel):
+    password_attuale: str = Field(min_length=1)
+    nuova_password: str = Field(min_length=8)
+
+
+@router.post("/cambia-password")
+def cambia_password(
+    dati: CambiaPasswordRequest,
+    utente: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT password_hash FROM utenti WHERE id = %s", (utente["id"],))
+            riga = cur.fetchone()
+            if not riga or not verifica_password(dati.password_attuale, riga["password_hash"]):
+                raise HTTPException(status_code=400, detail="Password attuale non corretta")
+            cur.execute(
+                "UPDATE utenti SET password_hash = %s WHERE id = %s",
+                (hash_password(dati.nuova_password), utente["id"]),
+            )
+    return {"detail": "Password aggiornata con successo"}
