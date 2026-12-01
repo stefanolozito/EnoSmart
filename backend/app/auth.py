@@ -87,3 +87,17 @@ def get_utente_corrente(
         )
 
     return utente
+
+
+def richiedi_ruolo(*ruoli_ammessi: str):
+    def _verifica(
+        utente: dict[str, Any] = Depends(get_utente_corrente),
+    ) -> dict[str, Any]:
+        if utente["ruolo"] not in ruoli_ammessi:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permessi insufficienti per questa operazione",
+            )
+        return utente
+
+    return _verifica
