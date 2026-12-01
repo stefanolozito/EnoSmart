@@ -84,3 +84,14 @@ export function creaEnologo({ email, password, nome, cognome }, token = getToken
     body: JSON.stringify({ email, password, nome, cognome }),
   });
 }
+
+export function aggiornaStatoEnologo(utenteId, attivo, token = getToken()) {
+  return richiestaApi(`/auth/enologi/${utenteId}/stato`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ attivo }),
+  });
+}

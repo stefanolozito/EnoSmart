@@ -49,7 +49,6 @@ export default function NuovoEnologoForm({ onCreato }) {
               required
             />
           </div>
-
           <div className="form-field">
             <label htmlFor="enologo-cognome">Cognome</label>
             <input
@@ -73,7 +72,6 @@ export default function NuovoEnologoForm({ onCreato }) {
               required
             />
           </div>
-
           <div className="form-field">
             <label htmlFor="enologo-password">Password iniziale</label>
             <input
@@ -86,7 +84,6 @@ export default function NuovoEnologoForm({ onCreato }) {
             />
           </div>
         </div>
-
         {errore && (
           <p className="form-error" role="alert">
             {errore}
