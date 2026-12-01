@@ -95,3 +95,10 @@ export function aggiornaStatoEnologo(utenteId, attivo, token = getToken()) {
     body: JSON.stringify({ attivo }),
   });
 }
+
+export function anonimizzaUtentiGdpr(token = getToken()) {
+  return richiestaApi("/auth/gdpr/anonimizza", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
