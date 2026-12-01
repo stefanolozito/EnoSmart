@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS utenti (
     cognome VARCHAR(100) NOT NULL,
     ruolo VARCHAR(20) NOT NULL CHECK (ruolo IN ('MANAGER', 'ENOLOGO')),
     attivo BOOLEAN NOT NULL DEFAULT TRUE,
+    cambio_password_richiesto BOOLEAN NOT NULL DEFAULT FALSE,
     creato_il TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     disattivato_il TIMESTAMPTZ,
     anonimizzato_il TIMESTAMPTZ,
