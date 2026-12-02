@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { getProfilo, getToken, logout } from "./api/auth.js";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
 import LoginForm from "./components/LoginForm.jsx";
+import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 
 export default function App() {
   const [utente, setUtente] = useState(null);
   const [verificaSessione, setVerificaSessione] = useState(Boolean(getToken()));
+  const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
 
   useEffect(() => {
     const token = getToken();
@@ -29,6 +31,13 @@ export default function App() {
   function handleLogout() {
     logout();
     setUtente(null);
+    setMostraCambioPassword(false);
+  }
+
+  function handlePasswordAggiornata() {
+    setUtente((prev) =>
+      prev ? { ...prev, cambio_password_richiesto: false } : prev
+    );
   }
 
   if (verificaSessione) {
@@ -58,21 +67,44 @@ export default function App() {
             {utente.nome} {utente.cognome} ({utente.email})
           </p>
         </div>
-        <button className="btn-secondary" type="button" onClick={handleLogout}>
-          Esci
-        </button>
+        <div className="topbar-actions">
+          {!utente.cambio_password_richiesto && (
+            <button
+              className="btn-secondary"
+              type="button"
+              onClick={() => setMostraCambioPassword((prev) => !prev)}
+            >
+              {mostraCambioPassword ? "Chiudi cambio password" : "Cambia password"}
+            </button>
+          )}
+          <button className="btn-secondary" type="button" onClick={handleLogout}>
+            Esci
+          </button>
+        </div>
       </header>
-      <main>
-        {utente.ruolo === "MANAGER" ? (
-          <GestioneEnologi />
+      <main className="manager-stack">
+        {utente.cambio_password_richiesto ? (
+          <CambiaPasswordForm
+            obbligatorio
+            onCompletato={handlePasswordAggiornata}
+          />
         ) : (
-          <section className="panel-card">
-            <h2 className="panel-title">Pannello Enologo</h2>
-            <p className="muted-text">
-              Accesso attivo. Le funzioni di monitoraggio fermentazione, analisi e
-              lavorazioni saranno disponibili nei prossimi moduli.
-            </p>
-          </section>
+          <>
+            {mostraCambioPassword && (
+              <CambiaPasswordForm onCompletato={handlePasswordAggiornata} />
+            )}
+            {utente.ruolo === "MANAGER" ? (
+              <GestioneEnologi />
+            ) : (
+              <section className="panel-card">
+                <h2 className="panel-title">Pannello Enologo</h2>
+                <p className="muted-text">
+                  Accesso attivo. Le funzioni di monitoraggio fermentazione,
+                  analisi e lavorazioni saranno implementate in seguito.
+                </p>
+              </section>
+            )}
+          </>
         )}
       </main>
     </div>
