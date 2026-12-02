@@ -2,7 +2,6 @@ import { useState } from "react";
 import { cambiaPassword } from "../api/auth.js";
 
 const STATO_INIZIALE = { attuale: "", nuova: "", conferma: "" };
-
 export default function CambiaPasswordForm({ obbligatorio = false, onCompletato }) {
   const [form, setForm] = useState(STATO_INIZIALE);
   const [errore, setErrore] = useState("");
@@ -15,7 +14,7 @@ export default function CambiaPasswordForm({ obbligatorio = false, onCompletato 
     setSuccesso("");
 
     if (form.nuova !== form.conferma) {
-      setErrore("Le nuove password non coincidono");
+      setErrore("Le password non coincidono");
       return;
     }
 
@@ -23,7 +22,7 @@ export default function CambiaPasswordForm({ obbligatorio = false, onCompletato 
     try {
       const res = await cambiaPassword(form.attuale, form.nuova);
       setForm(STATO_INIZIALE);
-      setSuccesso(res.detail || "Password aggiornata con successo");
+      setSuccesso(res.detail || "Password aggiornata!");
       onCompletato?.();
     } catch (err) {
       setErrore(err.message || "Impossibile aggiornare la password");
@@ -37,7 +36,7 @@ export default function CambiaPasswordForm({ obbligatorio = false, onCompletato 
       <h2 className="panel-title">Cambia password</h2>
       {obbligatorio && (
         <p className="muted-text">
-          Primo accesso: imposta una nuova password personale per continuare.
+          Primo accesso: imposta una nuova password per continuare.
         </p>
       )}
     </section>
