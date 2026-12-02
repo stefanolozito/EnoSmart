@@ -4,6 +4,7 @@ import { creaEnologo } from "../api/auth.js";
 const STATO_INIZIALE = { nome: "", cognome: "", email: "", password: "" };
 
 export default function NuovoEnologoForm({ onCreato }) {
+  const [aperto, setAperto] = useState(false);
   const [form, setForm] = useState(STATO_INIZIALE);
   const [errore, setErrore] = useState("");
   const [caricamento, setCaricamento] = useState(false);
@@ -20,6 +21,7 @@ export default function NuovoEnologoForm({ onCreato }) {
         password: form.password,
       });
       setForm(STATO_INIZIALE);
+      setAperto(false);
       onCreato?.(nuovo);
     } catch (err) {
       setErrore(err.message || "Impossibile registrare l'enologo");
@@ -34,8 +36,22 @@ export default function NuovoEnologoForm({ onCreato }) {
 
   return (
     <section className="panel-card">
-      <h2 className="panel-title">Registra nuovo enologo</h2>
+      <div
+        className="panel-header"
+        style={aperto ? undefined : { marginBottom: 0 }}
+      >
+        <h2 className="panel-title">Registra nuovo enologo</h2>
+        <button
+          className="btn-secondary"
+          type="button"
+          aria-expanded={aperto}
+          onClick={() => setAperto((prev) => !prev)}
+        >
+          {aperto ? "Chiudi" : "Apri modulo"}
+        </button>
+      </div>
 
+      {aperto && (
       <form onSubmit={handleSubmit}>
         <div className="form-grid">
           <div className="form-field">
@@ -94,6 +110,7 @@ export default function NuovoEnologoForm({ onCreato }) {
           {caricamento ? "Registrazione in corso..." : "Registra enologo"}
         </button>
       </form>
+      )}
     </section>
   );
 }
