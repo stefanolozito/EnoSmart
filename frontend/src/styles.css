@@ -216,3 +216,19 @@ body {
   background: var(--danger-bg);
   color: var(--danger);
 }
+
+.form-success {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #1b5e20;
+  border-radius: 6px;
+  background-color: #e8f5e9;
+  color: #1b5e20;
+  font-size: 0.88rem;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
