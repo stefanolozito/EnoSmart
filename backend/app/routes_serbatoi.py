@@ -1,10 +1,11 @@
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.db import leggi_eventi_per_tipo
+from app.auth import richiedi_ruolo
+from app.db import get_db, inserisci_evento, leggi_eventi_per_tipo
 
 router = APIRouter(prefix="/serbatoi", tags=["serbatoi"])
 
@@ -67,3 +68,34 @@ def ricostruisci_serbatoi(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
             serbatoi[codice]["volume_corrente_litri"] = 0.0
 
     return serbatoi
+
+
+@router.post("", response_model=SerbatoioResponse, status_code=201)
+def aggiungi_serbatoio(
+    dati: CreaSerbatoioRequest,
+    manager: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = dati.codice.strip().upper()
+    payload = {
+        "nome": dati.nome.strip(),
+        "capacita_litri": dati.capacita_litri,
+        "materiale": dati.materiale.strip(),
+        "note": dati.note.strip() if dati.note else None,
+    }
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            serbatoi = ricostruisci_serbatoi(cur)
+            if codice in serbatoi and serbatoi[codice]["stato"] != "RIMOSSO":
+                raise HTTPException(status_code=409, detail="Codice serbatoio gia esistente")
+            inserisci_evento(
+                cur,
+                tipo_evento="SERBATOIO_AGGIUNTO",
+                entita_tipo="SERBATOIO",
+                entita_id=codice,
+                dati=payload,
+                utente_id=manager["id"],
+            )
+
+    return {"codice": codice, "stato": "LIBERO", **payload}
