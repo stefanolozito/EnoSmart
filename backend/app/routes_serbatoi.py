@@ -4,7 +4,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.auth import richiedi_ruolo
+from app.auth import get_utente_corrente, richiedi_ruolo
 from app.db import get_db, inserisci_evento, leggi_eventi_per_tipo
 
 router = APIRouter(prefix="/serbatoi", tags=["serbatoi"])
@@ -99,3 +99,33 @@ def aggiungi_serbatoio(
             )
 
     return {"codice": codice, "stato": "LIBERO", **payload}
+
+
+@router.get("", response_model=list[SerbatoioResponse])
+def lista_serbatoi(
+    includi_rimossi: bool = False,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        serbatoi = ricostruisci_serbatoi(cur)
+
+    elenco = list(serbatoi.values())
+    if not includi_rimossi:
+        elenco = [s for s in elenco if s["stato"] != "RIMOSSO"]
+    return sorted(elenco, key=lambda s: s["codice"])
+
+
+@router.get("/{codice}", response_model=SerbatoioResponse)
+def dettaglio_serbatoio(
+    codice: str,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        serbatoi = ricostruisci_serbatoi(cur)
+
+    serbatoio = serbatoi.get(codice.strip().upper())
+    if not serbatoio:
+        raise HTTPException(status_code=404, detail="Serbatoio non trovato")
+    return serbatoio
