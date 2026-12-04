@@ -129,3 +129,35 @@ def dettaglio_serbatoio(
     if not serbatoio:
         raise HTTPException(status_code=404, detail="Serbatoio non trovato")
     return serbatoio
+
+
+@router.delete("/{codice}", response_model=SerbatoioResponse)
+def rimuovi_serbatoio(
+    codice: str,
+    motivo: str | None = None,
+    manager: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice_norm = codice.strip().upper()
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            serbatoi = ricostruisci_serbatoi(cur)
+            serbatoio = serbatoi.get(codice_norm)
+            if not serbatoio or serbatoio["stato"] == "RIMOSSO":
+                raise HTTPException(status_code=404, detail="Serbatoio non trovato")
+            if serbatoio["stato"] == "OCCUPATO":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Impossibile rimuovere un serbatoio occupato",
+                )
+            inserisci_evento(
+                cur,
+                tipo_evento="SERBATOIO_RIMOSSO",
+                entita_tipo="SERBATOIO",
+                entita_id=codice_norm,
+                dati={"motivo": motivo.strip() if motivo else None},
+                utente_id=manager["id"],
+            )
+
+    return {**serbatoio, "stato": "RIMOSSO"}
