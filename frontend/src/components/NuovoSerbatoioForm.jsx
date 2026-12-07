@@ -116,7 +116,30 @@ export default function NuovoSerbatoioForm({ onCreato }) {
               />
             </div>
           </div>
+
+          <div className="form-field">
+            <label htmlFor="serbatoio-note">Note (opzionale)</label>
+            <input
+              id="serbatoio-note"
+              type="text"
+              placeholder="Es. Controllo temperatura automatico"
+              value={form.note}
+              onChange={(e) => aggiornaCampo("note", e.target.value)}
+              maxLength={300}
+            />
+          </div>
+
+          {errore && (
+            <p className="form-error" role="alert">
+              {errore}
+            </p>
+          )}
+
+          <button className="btn-primary" type="submit" disabled={caricamento}>
+            {caricamento ? "Salvataggio in corso..." : "Aggiungi serbatoio"}
+          </button>
         </form>
+
       )}
     </section>
   );
