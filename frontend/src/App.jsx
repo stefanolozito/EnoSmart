@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { getProfilo, getToken, logout } from "./api/auth.js";
-import GestioneEnologi from "./components/GestioneEnologi.jsx";
-import LoginForm from "./components/LoginForm.jsx";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
+import GestioneEnologi from "./components/GestioneEnologi.jsx";
+import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
+import LoginForm from "./components/LoginForm.jsx";
 
 export default function App() {
   const [utente, setUtente] = useState(null);
   const [verificaSessione, setVerificaSessione] = useState(Boolean(getToken()));
   const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
+  const [sezioneManager, setSezioneManager] = useState("serbatoi");
 
   useEffect(() => {
     const token = getToken();
@@ -32,6 +34,7 @@ export default function App() {
     logout();
     setUtente(null);
     setMostraCambioPassword(false);
+    setSezioneManager("serbatoi");
   }
 
   function handlePasswordAggiornata() {
@@ -94,15 +97,39 @@ export default function App() {
               <CambiaPasswordForm onCompletato={handlePasswordAggiornata} />
             )}
             {utente.ruolo === "MANAGER" ? (
-              <GestioneEnologi />
+              <>
+                <nav className="nav-tabs" aria-label="Sezioni Manager">
+                  <button
+                    className={
+                      sezioneManager === "serbatoi"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneManager("serbatoi")}
+                  >
+                    Parco Serbatoi
+                  </button>
+                  <button
+                    className={
+                      sezioneManager === "enologi"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneManager("enologi")}
+                  >
+                    Gestione Enologi
+                  </button>
+                </nav>
+                {sezioneManager === "serbatoi" ? (
+                  <GestioneSerbatoi />
+                ) : (
+                  <GestioneEnologi />
+                )}
+              </>
             ) : (
-              <section className="panel-card">
-                <h2 className="panel-title">Pannello Enologo</h2>
-                <p className="muted-text">
-                  Accesso attivo. Le funzioni di monitoraggio fermentazione,
-                  analisi e lavorazioni saranno implementate in seguito.
-                </p>
-              </section>
+              <GestioneSerbatoi solaLettura />
             )}
           </>
         )}
