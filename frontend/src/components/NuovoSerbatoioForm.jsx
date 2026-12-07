@@ -57,6 +57,38 @@ export default function NuovoSerbatoioForm({ onCreato }) {
           {aperto ? "Chiudi" : "Apri modulo"}
         </button>
       </div>
+
+      {aperto && (
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="serbatoio-codice">Codice</label>
+              <input
+                id="serbatoio-codice"
+                type="text"
+                placeholder="Es. S01"
+                value={form.codice}
+                onChange={(e) => aggiornaCampo("codice", e.target.value)}
+                maxLength={64}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="serbatoio-nome">Nome</label>
+              <input
+                id="serbatoio-nome"
+                type="text"
+                placeholder="Es. Fermentatore Nord"
+                value={form.nome}
+                onChange={(e) => aggiornaCampo("nome", e.target.value)}
+                maxLength={100}
+                required
+              />
+            </div>
+          </div>
+        </form>
+      )}
     </section>
   );
 }
