@@ -87,6 +87,35 @@ export default function NuovoSerbatoioForm({ onCreato }) {
               />
             </div>
           </div>
+
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="serbatoio-capacita">Capacità (litri)</label>
+              <input
+                id="serbatoio-capacita"
+                type="number"
+                min="0.1"
+                step="any"
+                placeholder="Es. 5000"
+                value={form.capacita_litri}
+                onChange={(e) => aggiornaCampo("capacita_litri", e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="serbatoio-materiale">Materiale</label>
+              <input
+                id="serbatoio-materiale"
+                type="text"
+                placeholder="Es. Acciaio inox"
+                value={form.materiale}
+                onChange={(e) => aggiornaCampo("materiale", e.target.value)}
+                maxLength={50}
+                required
+              />
+            </div>
+          </div>
         </form>
       )}
     </section>
