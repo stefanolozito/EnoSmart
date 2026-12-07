@@ -67,3 +67,38 @@ export function cambiaPassword(passwordAttuale, nuovaPassword, token = getToken(
 export function logout() {
   rimuoviToken();
 }
+
+export function listaEnologi(token = getToken()) {
+  return richiestaApi("/auth/enologi", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function creaEnologo({ email, password, nome, cognome }, token = getToken()) {
+  return richiestaApi("/auth/enologi", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ email, password, nome, cognome }),
+  });
+}
+
+export function aggiornaStatoEnologo(utenteId, attivo, token = getToken()) {
+  return richiestaApi(`/auth/enologi/${utenteId}/stato`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ attivo }),
+  });
+}
+
+export function anonimizzaUtentiGdpr(token = getToken()) {
+  return richiestaApi("/auth/gdpr/anonimizza", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
