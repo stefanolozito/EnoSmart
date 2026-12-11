@@ -58,6 +58,35 @@ export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
           {aperto ? "Chiudi" : "Apri modulo"}
         </button>
       </div>
+
+      {aperto && (
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="massa-lotto">Codice lotto</label>
+              <input
+                id="massa-lotto"
+                type="text"
+                value={form.codice_lotto}
+                onChange={(e) => aggiornaCampo("codice_lotto", e.target.value)}
+                maxLength={64}
+                required
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="massa-tipo">Tipo massa</label>
+              <select
+                id="massa-tipo"
+                value={form.tipo}
+                onChange={(e) => aggiornaCampo("tipo", e.target.value)}
+              >
+                <option value="MOSTO">Mosto da fermentare</option>
+                <option value="VINO">Vino da stoccare</option>
+              </select>
+            </div>
+          </div>
+        </form>
+      )}
     </section>
   );
 }
