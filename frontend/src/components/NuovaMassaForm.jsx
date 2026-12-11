@@ -1,0 +1,63 @@
+import { useState } from "react";
+import { registraMassa } from "../api/masse.js";
+
+const STATO_INIZIALE = {
+  codice_lotto: "",
+  tipo: "MOSTO",
+  vitigno: "",
+  annata: String(new Date().getFullYear()),
+  volume_litri: "",
+  serbatoio_codice: "",
+  note: "",
+};
+
+export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
+  const [aperto, setAperto] = useState(false);
+  const [form, setForm] = useState(STATO_INIZIALE);
+  const [errore, setErrore] = useState("");
+  const [caricamento, setCaricamento] = useState(false);
+
+  function aggiornaCampo(campo, valore) {
+    setForm((prev) => ({ ...prev, [campo]: valore }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setErrore("");
+    setCaricamento(true);
+    try {
+      const nuova = await registraMassa({
+        codice_lotto: form.codice_lotto.trim(),
+        tipo: form.tipo,
+        vitigno: form.vitigno.trim(),
+        annata: Number(form.annata),
+        volume_litri: Number(form.volume_litri),
+        serbatoio_codice: form.serbatoio_codice,
+        note: form.note.trim() || null,
+      });
+      setForm(STATO_INIZIALE);
+      setAperto(false);
+      onCreata?.(nuova);
+    } catch (err) {
+      setErrore(err.message || "Impossibile registrare la massa");
+    } finally {
+      setCaricamento(false);
+    }
+  }
+
+  return (
+    <section className="panel-card">
+      <div className="panel-header" style={aperto ? undefined : { marginBottom: 0 }}>
+        <h2 className="panel-title">Registra nuova massa</h2>
+        <button
+          className="btn-secondary"
+          type="button"
+          aria-expanded={aperto}
+          onClick={() => setAperto((prev) => !prev)}
+        >
+          {aperto ? "Chiudi" : "Apri modulo"}
+        </button>
+      </div>
+    </section>
+  );
+}
