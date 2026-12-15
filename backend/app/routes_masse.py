@@ -47,6 +47,7 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
         tipo = ev["tipo_evento"]
 
         if tipo == "MASSA_REGISTRATA":
+            # imposta uno stato iniziale se la massa non è stata trasferita o chiusa
             stato_iniziale = (
                 "IN_FERMENTAZIONE" if dati["tipo"] == "MOSTO" else "IN_STOCCAGGIO"
             )
@@ -60,6 +61,7 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
                 "stato": stato_iniziale,
                 "note": dati.get("note"),
             }
+            # specifica il codice serbatoio di destinazione se la massa è stata trasferita
         elif tipo == "MASSA_TRASFERITA" and codice in masse:
             masse[codice]["serbatoio_codice"] = dati.get("serbatoio_destinazione")
             if "volume_litri" in dati:
