@@ -75,3 +75,66 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
     return masse
 
 
+@router.post("", response_model=MassaResponse, status_code=201)
+def registra_massa(
+    dati: CreaMassaRequest,
+    utente: dict = Depends(richiedi_ruolo("MANAGER", "ENOLOGO")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = dati.codice.strip().upper()
+    serbatoio_codice = dati.serbatoio_codice.strip().upper()
+    payload_massa = {
+        "tipo": dati.tipo,
+        "varieta": dati.varieta.strip(),
+        "annata": dati.annata,
+        "volume_litri": dati.volume_litri,
+        "serbatoio_codice": serbatoio_codice,
+        "note": dati.note.strip() if dati.note else None,
+    }
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            masse = ricostruisci_masse(cur)
+
+            # Messaggi di errore in caso di registrazione massa già esistente,
+            # serbatoio inesistente/già occupato o eccedimento volume serbatoio.
+            if codice in masse:
+                raise HTTPException(status_code=409, detail="Codice massa gia esistente")
+            serbatoi = ricostruisci_serbatoi(cur)
+            serbatoio = serbatoi.get(serbatoio_codice)
+            if not serbatoio or serbatoio["stato"] == "RIMOSSO":
+                raise HTTPException(status_code=404, detail="Serbatoio non trovato")
+            if serbatoio["stato"] != "LIBERO":
+                raise HTTPException(status_code=409, detail="Serbatoio gia occupato")
+            if dati.volume_litri > serbatoio["capacita_litri"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Volume superiore alla capacita del serbatoio",
+                )
+
+        # registra in contemporanea sia (con lo stesso gruppo operazione) la massa registrata
+        # che lo stato del serbatoio di destinazione su "OCCUPATO"
+        inserisci_eventi_atomici(
+            conn,
+            [
+                {
+                    "tipo_evento": "MASSA_REGISTRATA",
+                    "entita_tipo": "MASSA",
+                    "entita_id": codice,
+                    "dati": payload_massa,
+                    "utente_id": utente["id"],
+                },
+                {
+                    "tipo_evento": "SERBATOIO_OCCUPATO",
+                    "entita_tipo": "SERBATOIO",
+                    "entita_id": serbatoio_codice,
+                    "dati": {"massa_id": codice, "volume_litri": dati.volume_litri},
+                    "utente_id": utente["id"],
+                },
+            ],
+        )
+
+    stato = "IN_FERMENTAZIONE" if dati.tipo == "MOSTO" else "IN_STOCCAGGIO"
+    return {"codice": codice, "stato": stato, **payload_massa}
+
+
