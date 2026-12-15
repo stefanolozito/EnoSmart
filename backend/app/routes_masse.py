@@ -74,7 +74,7 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
 
     return masse
 
-
+# richiesta di POST registrazione masssa
 @router.post("", response_model=MassaResponse, status_code=201)
 def registra_massa(
     dati: CreaMassaRequest,
@@ -136,5 +136,39 @@ def registra_massa(
 
     stato = "IN_FERMENTAZIONE" if dati.tipo == "MOSTO" else "IN_STOCCAGGIO"
     return {"codice": codice, "stato": stato, **payload_massa}
+
+# richiesta di GET lista masse (ordinate per codice)
+@router.get("", response_model=list[MassaResponse])
+def lista_masse(
+    includi_chiuse: bool = False,
+    tipo: Literal["MOSTO", "VINO"] | None = None,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        masse = ricostruisci_masse(cur)
+
+    elenco = list(masse.values())
+    if not includi_chiuse:
+        elenco = [m for m in elenco if m["stato"] != "CHIUSA"]
+    if tipo is not None:
+        elenco = [m for m in elenco if m["tipo"] == tipo]
+    return sorted(elenco, key=lambda m: m["codice"])
+
+# richiesta di GET stato corrente singola massa
+@router.get("/{codice}", response_model=MassaResponse)
+def dettaglio_massa(
+    codice: str,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        masse = ricostruisci_masse(cur)
+
+    # errore 404 se la massa non viene trovata
+    massa = masse.get(codice.strip().upper())
+    if not massa:
+        raise HTTPException(status_code=404, detail="Massa non trovata")
+    return massa
 
 
