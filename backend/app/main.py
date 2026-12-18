@@ -7,6 +7,7 @@ from app.routes_auth import router as auth_router
 from app.routes_masse import router as masse_router
 from app.routes_serbatoi import router as serbatoi_router
 from app.routes_soglie import router as soglie_router
+from app.routes_telemetria import router as telemetria_router
 
 app = FastAPI(title="EnoSmart API", version="0.1.0")
 
@@ -22,6 +23,7 @@ app.include_router(auth_router)
 app.include_router(serbatoi_router)
 app.include_router(masse_router)
 app.include_router(soglie_router)
+app.include_router(telemetria_router)
 
 
 @app.get("/health")

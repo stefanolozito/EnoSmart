@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.auth import get_utente_corrente
@@ -10,6 +10,7 @@ from app.db import (
     get_db,
     inserisci_evento,
     inserisci_telemetria,
+    leggi_storico_telemetria,
     ultima_telemetria_serbatoio,
 )
 from app.routes_serbatoi import ricostruisci_serbatoi
@@ -155,3 +156,26 @@ def ultima_lettura_serbatoio(
             detail="Nessuna lettura telemetrica per questo serbatoio",
         )
     return lettura
+
+
+@router.get("/{serbatoio_codice}/storico", response_model=list[TelemetriaResponse])
+def storico_telemetria(
+    serbatoio_codice: str,
+    da: datetime | None = None,
+    a: datetime | None = None,
+    massa_id: str | None = None,
+    limite: int = Query(default=2500, ge=1, le=20000),
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = serbatoio_codice.strip().upper()
+    massa_norm = massa_id.strip().upper() if massa_id else None
+    with conn.cursor() as cur:
+        return leggi_storico_telemetria(
+            cur,
+            codice,
+            da=da,
+            a=a,
+            massa_id=massa_norm,
+            limite=limite,
+        )
