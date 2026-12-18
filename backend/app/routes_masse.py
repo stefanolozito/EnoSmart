@@ -17,9 +17,9 @@ TIPI_EVENTO_MASSA = (
 )
 
 class CreaMassaRequest(BaseModel):
-    codice: str = Field(min_length=1, max_length=64)
+    codice_lotto: str = Field(min_length=1, max_length=64)
     tipo: Literal["MOSTO", "VINO"]
-    varieta: str = Field(min_length=1, max_length=100)
+    vitigno: str = Field(min_length=1, max_length=100)
     annata: int = Field(ge=1900, le=2100)
     volume_litri: float = Field(gt=0)
     serbatoio_codice: str = Field(min_length=1, max_length=64)
@@ -27,9 +27,10 @@ class CreaMassaRequest(BaseModel):
 
 
 class MassaResponse(BaseModel):
-    codice: str
+    id: str
+    codice_lotto: str
     tipo: str
-    varieta: str
+    vitigno: str
     annata: int
     volume_litri: float
     serbatoio_codice: str | None = None
@@ -52,9 +53,10 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
                 "IN_FERMENTAZIONE" if dati["tipo"] == "MOSTO" else "IN_STOCCAGGIO"
             )
             masse[codice] = {
-                "codice": codice,
+                "id": codice,
+                "codice_lotto": codice,
                 "tipo": dati["tipo"],
-                "varieta": dati["varieta"],
+                "vitigno": dati.get("vitigno") or dati.get("varieta", ""),
                 "annata": int(dati["annata"]),
                 "volume_litri": float(dati["volume_litri"]),
                 "serbatoio_codice": dati.get("serbatoio_codice"),
@@ -81,11 +83,11 @@ def registra_massa(
     utente: dict = Depends(richiedi_ruolo("MANAGER", "ENOLOGO")),
     conn: psycopg.Connection = Depends(get_db),
 ):
-    codice = dati.codice.strip().upper()
+    codice = dati.codice_lotto.strip().upper()
     serbatoio_codice = dati.serbatoio_codice.strip().upper()
     payload_massa = {
         "tipo": dati.tipo,
-        "varieta": dati.varieta.strip(),
+        "vitigno": dati.vitigno.strip(),
         "annata": dati.annata,
         "volume_litri": dati.volume_litri,
         "serbatoio_codice": serbatoio_codice,
@@ -135,7 +137,7 @@ def registra_massa(
         )
 
     stato = "IN_FERMENTAZIONE" if dati.tipo == "MOSTO" else "IN_STOCCAGGIO"
-    return {"codice": codice, "stato": stato, **payload_massa}
+    return {"id": codice, "codice_lotto": codice, "stato": stato, **payload_massa}
 
 # richiesta di GET lista masse (ordinate per codice)
 @router.get("", response_model=list[MassaResponse])
@@ -153,12 +155,12 @@ def lista_masse(
         elenco = [m for m in elenco if m["stato"] != "CHIUSA"]
     if tipo is not None:
         elenco = [m for m in elenco if m["tipo"] == tipo]
-    return sorted(elenco, key=lambda m: m["codice"])
+    return sorted(elenco, key=lambda m: m["codice_lotto"])
 
 # richiesta di GET stato corrente singola massa
-@router.get("/{codice}", response_model=MassaResponse)
+@router.get("/{codice_lotto}", response_model=MassaResponse)
 def dettaglio_massa(
-    codice: str,
+    codice_lotto: str,
     _: dict = Depends(get_utente_corrente),
     conn: psycopg.Connection = Depends(get_db),
 ):
@@ -166,7 +168,7 @@ def dettaglio_massa(
         masse = ricostruisci_masse(cur)
 
     # errore 404 se la massa non viene trovata
-    massa = masse.get(codice.strip().upper())
+    massa = masse.get(codice_lotto.strip().upper())
     if not massa:
         raise HTTPException(status_code=404, detail="Massa non trovata")
     return massa
