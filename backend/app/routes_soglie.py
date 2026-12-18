@@ -105,5 +105,33 @@ def configura_soglie(
     }
 
 
+@router.get("", response_model=list[SoglieResponse])
+def lista_soglie(
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        soglie = ricostruisci_soglie(cur)
+    return sorted(soglie.values(), key=lambda s: s["serbatoio_codice"])
+
+
+@router.get("/{serbatoio_codice}", response_model=SoglieResponse)
+def dettaglio_soglie(
+    serbatoio_codice: str,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        soglie = ricostruisci_soglie(cur)
+
+    voce = soglie.get(serbatoio_codice.strip().upper())
+    if not voce:
+        raise HTTPException(
+            status_code=404,
+            detail="Soglie non configurate per questo serbatoio",
+        )
+    return voce
+
+
 
 
