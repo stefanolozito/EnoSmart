@@ -68,7 +68,81 @@ export default function MonitoraggioRealtime() {
         </div>
         {errore && <p className="form-error" role="alert">{errore}</p>}
         {caricamento && <p className="muted-text">Caricamento in corso...</p>}
+
+        {!caricamento && voci.length === 0 && (
+          <p className="muted-text">Nessun serbatoio attivo da monitorare.</p>
+        )}
+
+        {voci.length > 0 && (
+          <div className="telemetry-grid">
+            {voci.map((v) => {
+              const lettura = v.ultima_lettura;
+              const inAllarme = Boolean(lettura?.fuori_soglia);
+              return (
+                <article
+                  key={v.serbatoio_codice}
+                  className={
+                    inAllarme ? "telemetry-card telemetry-card-alarm" : "telemetry-card"
+                  }
+                >
+                  <div className="tank-card-head">
+                    <strong>{v.serbatoio_codice} - {v.nome}</strong>
+                    <span
+                      className={
+                        !lettura
+                          ? "badge badge-warn"
+                          : inAllarme
+                            ? "badge badge-off"
+                            : "badge badge-ok"
+                      }
+                    >
+                      {!lettura
+                        ? "In attesa"
+                        : inAllarme
+                          ? "Fuori soglia"
+                          : "Nella norma"}
+                    </span>
+                  </div>
+
+                  {lettura ? (
+                    <div className="telemetry-metrics">
+                      <div>
+                        <span className="muted-text">Temperatura</span>
+                        <strong>{lettura.temperatura} °C</strong>
+                        {v.soglie && (
+                          <span className="muted-text">
+                            Soglia: {v.soglie.temp_min} - {v.soglie.temp_max} °C
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <span className="muted-text">Densità</span>
+                        <strong>{lettura.densita}</strong>
+                        {v.soglie && (
+                          <span className="muted-text">
+                            Soglia: {v.soglie.densita_min} - {v.soglie.densita_max}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="muted-text">Nessuna lettura ricevuta dai sensori.</p>
+                  )}
+
+                  <div className="muted-text">
+                    {v.massa_corrente_id ? `Lotto: ${v.massa_corrente_id}` : "Serbatoio libero"}
+                    {lettura?.rilevato_il
+                      ? ` | ${new Date(lettura.rilevato_il).toLocaleTimeString("it-IT")}`
+                      : ""}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );
 }
+
+
