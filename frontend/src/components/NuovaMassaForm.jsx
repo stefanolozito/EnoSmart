@@ -111,6 +111,37 @@ export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
               />
             </div>
           </div>
+
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="massa-serbatoio">Serbatoio libero</label>
+              <select
+                id="massa-serbatoio"
+                value={form.serbatoio_codice}
+                onChange={(e) => aggiornaCampo("serbatoio_codice", e.target.value)}
+                required
+              >
+                <option value="">Seleziona un serbatoio</option>
+                {serbatoiLiberi.map((s) => (
+                  <option key={s.codice} value={s.codice}>
+                    {s.codice} - {s.nome} ({s.capacita_litri} L)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="massa-volume">Volume (litri)</label>
+              <input
+                id="massa-volume"
+                type="number"
+                min={0.1}
+                step="any"
+                value={form.volume_litri}
+                onChange={(e) => aggiornaCampo("volume_litri", e.target.value)}
+                required
+              />
+            </div>
+          </div>
         </form>
       )}
     </section>
