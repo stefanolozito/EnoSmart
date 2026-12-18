@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getProfilo, getToken, logout } from "./api/auth.js";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
+import GestioneMasse from "./components/GestioneMasse.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 
@@ -94,15 +95,12 @@ export default function App() {
               <CambiaPasswordForm onCompletato={handlePasswordAggiornata} />
             )}
             {utente.ruolo === "MANAGER" ? (
-              <GestioneEnologi />
+              <>
+                <GestioneEnologi />
+                <GestioneMasse puoCreare />
+              </>
             ) : (
-              <section className="panel-card">
-                <h2 className="panel-title">Pannello Enologo</h2>
-                <p className="muted-text">
-                  Accesso attivo. Le funzioni di monitoraggio fermentazione,
-                  analisi e lavorazioni saranno implementate in seguito.
-                </p>
-              </section>
+              <GestioneMasse />
             )}
           </>
         )}
