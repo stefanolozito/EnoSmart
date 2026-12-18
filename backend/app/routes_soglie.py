@@ -64,5 +64,46 @@ def ricostruisci_soglie(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
     return soglie
 
 
+@router.post("/{serbatoio_codice}", response_model=SoglieResponse, status_code=201)
+def configura_soglie(
+    serbatoio_codice: str,
+    dati: ConfiguraSoglieRequest,
+    utente: dict = Depends(richiedi_ruolo("MANAGER", "ENOLOGO")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = serbatoio_codice.strip().upper()
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            serbatoi = ricostruisci_serbatoi(cur)
+            serbatoio = serbatoi.get(codice)
+            if not serbatoio or serbatoio["stato"] == "RIMOSSO":
+                raise HTTPException(status_code=404, detail="Serbatoio non trovato")
+
+            payload = {
+                "massa_corrente_id": serbatoio["massa_corrente_id"],
+                "temp_min": dati.temp_min,
+                "temp_max": dati.temp_max,
+                "densita_min": dati.densita_min,
+                "densita_max": dati.densita_max,
+                "note": dati.note.strip() if dati.note else None,
+            }
+            evento = inserisci_evento(
+                cur,
+                tipo_evento="SOGLIE_CONFIGURATE",
+                entita_tipo="SERBATOIO",
+                entita_id=codice,
+                dati=payload,
+                utente_id=utente["id"],
+            )
+
+    return {
+        "serbatoio_codice": codice,
+        **payload,
+        "aggiornato_il": evento["avvenuto_il"],
+        "utente_id": utente["id"],
+    }
+
+
 
 
