@@ -6,8 +6,14 @@ export function listaSoglie(token = getToken()) {
   });
 }
 
-export function configuraSoglie(dati, token = getToken()) {
-  return richiestaApi("/soglie", {
+export function dettaglioSoglie(serbatoioCodice, token = getToken()) {
+  return richiestaApi(`/soglie/${encodeURIComponent(serbatoioCodice)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function configuraSoglie(serbatoioCodice, dati, token = getToken()) {
+  return richiestaApi(`/soglie/${encodeURIComponent(serbatoioCodice)}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -16,4 +22,3 @@ export function configuraSoglie(dati, token = getToken()) {
     body: JSON.stringify(dati),
   });
 }
-

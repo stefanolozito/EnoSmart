@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { listaMasse } from "../api/masse.js";
+import { listaSerbatoi } from "../api/serbatoi.js";
 import { listaSoglie } from "../api/soglie.js";
 import SoglieForm from "./SoglieForm.jsx";
 
 export default function GestioneSoglie() {
-  const [masse, setMasse] = useState([]);
+  const [serbatoi, setSerbatoi] = useState([]);
   const [soglie, setSoglie] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState("");
@@ -12,21 +12,14 @@ export default function GestioneSoglie() {
   async function caricaDati() {
     setErrore("");
     try {
-      const [resMasse, resSoglie] = await Promise.allSettled([
-        listaMasse(),
+      const [elencoSerbatoi, elencoSoglie] = await Promise.all([
+        listaSerbatoi(),
         listaSoglie(),
       ]);
-
-      if (resMasse.status === "fulfilled") {
-        setMasse(resMasse.value);
-      }
-      if (resSoglie.status === "fulfilled") {
-        setSoglie(resSoglie.value);
-      } else {
-        setErrore(
-          resSoglie.reason?.message || "Errore nel caricamento delle soglie"
-        );
-      }
+      setSerbatoi(elencoSerbatoi);
+      setSoglie(elencoSoglie);
+    } catch (err) {
+      setErrore(err.message || "Errore nel caricamento delle soglie");
     } finally {
       setCaricamento(false);
     }
@@ -38,7 +31,7 @@ export default function GestioneSoglie() {
 
   return (
     <div className="manager-stack">
-      <SoglieForm masse={masse} onSalvate={caricaDati} />
+      <SoglieForm serbatoi={serbatoi} onSalvate={caricaDati} />
 
       <section className="panel-card">
         <div className="panel-header">
@@ -57,18 +50,22 @@ export default function GestioneSoglie() {
         {soglie.length > 0 && (
           <ul className="enologi-list">
             {soglie.map((s) => {
-              const massa = masse.find((m) => m.id === s.massa_id);
+              const serb = serbatoi.find((item) => item.codice === s.serbatoio_codice);
               return (
-                <li key={s.massa_id} className="enologo-row">
+                <li key={s.serbatoio_codice} className="enologo-row">
                   <div>
-                    <strong>{massa ? `${massa.codice_lotto} - ${massa.vitigno}` : s.massa_id}</strong>
+                    <strong>
+                      {s.serbatoio_codice}
+                      {serb ? ` - ${serb.nome}` : ""}
+                    </strong>
                     <div className="muted-text">
-                      Serbatoio: {s.serbatoio_codice || massa?.serbatoio_codice || "N/D"}
+                      {s.massa_corrente_id ? `Massa: ${s.massa_corrente_id}` : "Nessuna massa associata"}
                     </div>
+                    {s.note && <div className="muted-text">{s.note}</div>}
                   </div>
                   <div className="enologo-actions">
                     <span className="badge badge-ok">
-                      Temp: {s.temperatura_min} / {s.temperatura_max} °C
+                      Temp: {s.temp_min} / {s.temp_max} °C
                     </span>
                     <span className="badge badge-warn">
                       Densita: {s.densita_min} / {s.densita_max}
