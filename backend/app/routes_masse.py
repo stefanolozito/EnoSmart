@@ -76,11 +76,11 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
 
     return masse
 
-# richiesta di POST registrazione masssa
+# richiesta di POST registrazione massa
 @router.post("", response_model=MassaResponse, status_code=201)
 def registra_massa(
     dati: CreaMassaRequest,
-    utente: dict = Depends(richiedi_ruolo("MANAGER", "ENOLOGO")),
+    utente: dict = Depends(richiedi_ruolo("MANAGER")),
     conn: psycopg.Connection = Depends(get_db),
 ):
     codice = dati.codice_lotto.strip().upper()

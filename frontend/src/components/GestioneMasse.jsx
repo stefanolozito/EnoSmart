@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { listaMasse, listaSerbatoi } from "../api/masse.js";
+import { listaMasse } from "../api/masse.js";
+import { listaSerbatoi } from "../api/serbatoi.js";
 import NuovaMassaForm from "./NuovaMassaForm.jsx";
 
 export default function GestioneMasse({ puoCreare = false }) {

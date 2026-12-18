@@ -125,7 +125,7 @@ export default function NuovoSerbatoioForm({ onCreato }) {
               placeholder="Es. Controllo temperatura automatico"
               value={form.note}
               onChange={(e) => aggiornaCampo("note", e.target.value)}
-              maxLength={300}
+              maxLength={255}
             />
           </div>
 
