@@ -1,15 +1,32 @@
 import { getToken, richiestaApi } from "./auth.js";
 
-export function getTelemetriaRealtime(token = getToken()) {
-  return richiestaApi("/telemetria/realtime", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function getTelemetriaRealtime(token = getToken()) {
+  const headers = { Authorization: `Bearer ${token}` };
+  const [serbatoi, soglie, letture] = await Promise.all([
+    richiestaApi("/serbatoi", { headers }),
+    richiestaApi("/soglie", { headers }).catch(() => []),
+    richiestaApi("/telemetria/realtime", { headers }),
+  ]);
+
+  const mappaSoglie = Object.fromEntries(
+    soglie.map((s) => [s.serbatoio_codice, s])
+  );
+  const mappaLetture = Object.fromEntries(
+    letture.map((l) => [l.serbatoio_id, l])
+  );
+
+  return serbatoi.map((s) => ({
+    serbatoio_codice: s.codice,
+    nome: s.nome,
+    stato: s.stato,
+    massa_corrente_id: s.massa_corrente_id,
+    soglie: mappaSoglie[s.codice] || null,
+    ultima_lettura: mappaLetture[s.codice] || null,
+  }));
 }
 
-// ultime 20 letture
-export function getAllarmiTelemetria(limite = 20, token = getToken()) {
-  const params = new URLSearchParams({ limite: String(limite) });
-  return richiestaApi(`/telemetria/allarmi?${params}`, {
+export function getAllarmiTelemetria(_limite = 20, token = getToken()) {
+  return richiestaApi("/telemetria/realtime?solo_allarmi=true", {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
