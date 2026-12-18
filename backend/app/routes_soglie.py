@@ -41,3 +41,28 @@ class SoglieResponse(BaseModel):
     aggiornato_il: datetime
     utente_id: int | None = None
 
+
+def ricostruisci_soglie(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
+    eventi = leggi_eventi_per_tipo(cur, TIPI_EVENTO_SOGLIE, entita_tipo="SERBATOIO")
+    soglie: dict[str, dict[str, Any]] = {}
+
+    for ev in eventi:
+        codice = ev["entita_id"]
+        dati = ev["dati"]
+        soglie[codice] = {
+            "serbatoio_codice": codice,
+            "massa_corrente_id": dati.get("massa_corrente_id"),
+            "temp_min": float(dati["temp_min"]),
+            "temp_max": float(dati["temp_max"]),
+            "densita_min": float(dati["densita_min"]),
+            "densita_max": float(dati["densita_max"]),
+            "note": dati.get("note"),
+            "aggiornato_il": ev["avvenuto_il"],
+            "utente_id": ev["utente_id"],
+        }
+
+    return soglie
+
+
+
+
