@@ -371,3 +371,23 @@ body {
   background: rgba(255, 255, 255, 0.85);
   color: var(--text);
 }
+
+.alert-banner {
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--danger);
+  border-radius: 10px;
+  background-color: var(--danger-bg);
+  color: var(--danger);
+}
+
+.alert-banner-title {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.98rem;
+}
+
+.alert-banner-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.9rem;
+}
