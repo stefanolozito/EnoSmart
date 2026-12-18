@@ -4,6 +4,7 @@ import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
 import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
+import GestioneSoglie from "./components/GestioneSoglie.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 
 export default function App() {
@@ -126,6 +127,17 @@ export default function App() {
                   </button>
                   <button
                     className={
+                      sezioneManager === "soglie"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneManager("soglie")}
+                  >
+                    Soglie
+                  </button>
+                  <button
+                    className={
                       sezioneManager === "enologi"
                         ? "nav-tab nav-tab-active"
                         : "nav-tab"
@@ -138,6 +150,7 @@ export default function App() {
                 </nav>
                 {sezioneManager === "serbatoi" && <GestioneSerbatoi />}
                 {sezioneManager === "masse" && <GestioneMasse puoCreare />}
+                {sezioneManager === "soglie" && <GestioneSoglie />}
                 {sezioneManager === "enologi" && <GestioneEnologi />}
               </>
             ) : (
@@ -165,9 +178,21 @@ export default function App() {
                   >
                     Masse
                   </button>
+                  <button
+                    className={
+                      sezioneEnologo === "soglie"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneEnologo("soglie")}
+                  >
+                    Soglie
+                  </button>
                 </nav>
                 {sezioneEnologo === "serbatoi" && <GestioneSerbatoi solaLettura />}
                 {sezioneEnologo === "masse" && <GestioneMasse />}
+                {sezioneEnologo === "soglie" && <GestioneSoglie />}
               </>
             )}
           </>
