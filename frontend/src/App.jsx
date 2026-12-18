@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getProfilo, getToken, logout } from "./api/auth.js";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
+import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 
@@ -10,6 +11,7 @@ export default function App() {
   const [verificaSessione, setVerificaSessione] = useState(Boolean(getToken()));
   const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
   const [sezioneManager, setSezioneManager] = useState("serbatoi");
+  const [sezioneEnologo, setSezioneEnologo] = useState("serbatoi");
 
   useEffect(() => {
     const token = getToken();
@@ -35,6 +37,7 @@ export default function App() {
     setUtente(null);
     setMostraCambioPassword(false);
     setSezioneManager("serbatoi");
+    setSezioneEnologo("serbatoi");
   }
 
   function handlePasswordAggiornata() {
@@ -112,6 +115,17 @@ export default function App() {
                   </button>
                   <button
                     className={
+                      sezioneManager === "masse"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneManager("masse")}
+                  >
+                    Gestione Masse
+                  </button>
+                  <button
+                    className={
                       sezioneManager === "enologi"
                         ? "nav-tab nav-tab-active"
                         : "nav-tab"
@@ -122,14 +136,39 @@ export default function App() {
                     Gestione Enologi
                   </button>
                 </nav>
-                {sezioneManager === "serbatoi" ? (
-                  <GestioneSerbatoi />
-                ) : (
-                  <GestioneEnologi />
-                )}
+                {sezioneManager === "serbatoi" && <GestioneSerbatoi />}
+                {sezioneManager === "masse" && <GestioneMasse puoCreare />}
+                {sezioneManager === "enologi" && <GestioneEnologi />}
               </>
             ) : (
-              <GestioneSerbatoi solaLettura />
+              <>
+                <nav className="nav-tabs" aria-label="Sezioni Enologo">
+                  <button
+                    className={
+                      sezioneEnologo === "serbatoi"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneEnologo("serbatoi")}
+                  >
+                    Parco Serbatoi
+                  </button>
+                  <button
+                    className={
+                      sezioneEnologo === "masse"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneEnologo("masse")}
+                  >
+                    Masse
+                  </button>
+                </nav>
+                {sezioneEnologo === "serbatoi" && <GestioneSerbatoi solaLettura />}
+                {sezioneEnologo === "masse" && <GestioneMasse />}
+              </>
             )}
           </>
         )}
