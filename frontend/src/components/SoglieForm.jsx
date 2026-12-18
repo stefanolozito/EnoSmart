@@ -84,6 +84,27 @@ export default function SoglieForm({ masse = [], onSalvate }) {
               <input id="soglie-tmax" type="number" step="0.1" value={form.temperatura_max} onChange={(e) => aggiornaCampo("temperatura_max", e.target.value)} required />
             </div>
           </div>
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="soglie-dmin">Densita min (g/cm3)</label>
+              <input id="soglie-dmin" type="number" step="0.001" value={form.densita_min} onChange={(e) => aggiornaCampo("densita_min", e.target.value)} required />
+            </div>
+            <div className="form-field">
+              <label htmlFor="soglie-dmax">Densita max (g/cm3)</label>
+              <input id="soglie-dmax" type="number" step="0.001" value={form.densita_max} onChange={(e) => aggiornaCampo("densita_max", e.target.value)} required />
+            </div>
+          </div>
+          {masse.length === 0 && (
+            <p className="muted-text">Nessuna massa attiva disponibile.</p>
+          )}
+          {errore && <p className="form-error" role="alert">{errore}</p>}
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={caricamento || masse.length === 0}
+          >
+            {caricamento ? "Salvataggio in corso..." : "Salva soglie"}
+          </button>
         </form>
       )}
     </section>
