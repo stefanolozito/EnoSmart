@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_utente_corrente
-from app.db import get_db, inserisci_evento, inserisci_telemetria
+from app.db import (
+    get_db,
+    inserisci_evento,
+    inserisci_telemetria,
+    ultima_telemetria_serbatoio,
+)
 from app.routes_serbatoi import ricostruisci_serbatoi
 from app.routes_soglie import ricostruisci_soglie
 
@@ -108,4 +113,45 @@ def acquisisci_telemetria(
                     utente_id=utente["id"],
                 )
 
+    return lettura
+
+
+@router.get("/realtime", response_model=list[TelemetriaResponse])
+def telemetria_realtime(
+    solo_allarmi: bool = False,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT DISTINCT ON (serbatoio_id)
+                   id, serbatoio_id, massa_id, rilevato_il,
+                   temperatura, densita, fuori_soglia, dettaglio_allarme
+            FROM eventi_telemetria
+            ORDER BY serbatoio_id ASC, rilevato_il DESC, id DESC
+            """
+        )
+        ultime = list(cur.fetchall())
+
+    if solo_allarmi:
+        return [r for r in ultime if r["fuori_soglia"]]
+    return ultime
+
+
+@router.get("/{serbatoio_codice}/ultima", response_model=TelemetriaResponse)
+def ultima_lettura_serbatoio(
+    serbatoio_codice: str,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = serbatoio_codice.strip().upper()
+    with conn.cursor() as cur:
+        lettura = ultima_telemetria_serbatoio(cur, codice)
+
+    if not lettura:
+        raise HTTPException(
+            status_code=404,
+            detail="Nessuna lettura telemetrica per questo serbatoio",
+        )
     return lettura
