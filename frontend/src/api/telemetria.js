@@ -16,6 +16,8 @@ export function getAllarmiTelemetria(limite = 20, token = getToken()) {
 
 export function getStoricoTelemetria(serbatoioCodice, opzioni = {}, token = getToken()) {
   const params = new URLSearchParams();
+  
+  // filtri opzionali per ricerca avanzata
   if (opzioni.da) params.set("da", opzioni.da);
   if (opzioni.a) params.set("a", opzioni.a);
   if (opzioni.massa_id) params.set("massa_id", opzioni.massa_id);
