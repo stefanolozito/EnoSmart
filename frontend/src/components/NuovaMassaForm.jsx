@@ -142,6 +142,34 @@ export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
               />
             </div>
           </div>
+
+          <div className="form-field">
+            <label htmlFor="massa-note">Note (opzionale)</label>
+            <input
+              id="massa-note"
+              type="text"
+              value={form.note}
+              onChange={(e) => aggiornaCampo("note", e.target.value)}
+              maxLength={255}
+            />
+          </div>
+
+          {serbatoiLiberi.length === 0 && (
+            <p className="muted-text">Nessun serbatoio libero disponibile.</p>
+          )}
+          {errore && (
+            <p className="form-error" role="alert">
+              {errore}
+            </p>
+          )}
+
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={caricamento || serbatoiLiberi.length === 0}
+          >
+            {caricamento ? "Registrazione in corso..." : "Registra massa"}
+          </button>
         </form>
       )}
     </section>
