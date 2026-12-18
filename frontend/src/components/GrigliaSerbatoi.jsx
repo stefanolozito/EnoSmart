@@ -23,5 +23,35 @@ export default function GrigliaSerbatoi({
   solaLettura = false,
   onRimuovi,
 }) {
-  return <div className="serbatoi-grid" />;
+  return (
+    <div className="serbatoi-grid">
+      {serbatoi.map((s) => {
+        const percentuale = calcolaPercentuale(
+          s.volume_corrente_litri,
+          s.capacita_litri
+        );
+        const massa = trovaMassa(s, masse);
+
+        return (
+          <article
+            key={s.codice}
+            className={`tank-card tank-card-${s.stato.toLowerCase()}`}
+          >
+            <div className="tank-card-head">
+              <strong>N° {s.codice}</strong>
+              <span className={classeStato(s.stato)}>{s.stato}</span>
+            </div>
+
+            <div className="tank-visual" aria-label={`Riempimento ${percentuale}%`}>
+              <div className="tank-cap" />
+              <div className="tank-body">
+                <div className="tank-fill" style={{ height: `${percentuale}%` }} />
+                <span className="tank-percent">{percentuale}%</span>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
 }
