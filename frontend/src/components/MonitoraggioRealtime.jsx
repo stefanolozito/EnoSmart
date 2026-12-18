@@ -141,8 +141,33 @@ export default function MonitoraggioRealtime() {
           </div>
         )}
       </section>
+
+      <section className="panel-card">
+        <h2 className="panel-title">Allarmi recenti ({allarmiRecenti.length})</h2>
+        {allarmiRecenti.length === 0 ? (
+          <p className="muted-text">Nessun allarme fuori soglia registrato.</p>
+        ) : (
+          <ul className="enologi-list">
+            {allarmiRecenti.map((a) => (
+              <li key={a.id} className="enologo-row">
+                <div>
+                  <strong>{a.serbatoio_id}</strong>
+                  <div className="muted-text">
+                    {a.temperatura} °C | densità {a.densita}
+                    {a.massa_id ? ` | Lotto: ${a.massa_id}` : ""}
+                  </div>
+                </div>
+                <span className="muted-text">
+                  {new Date(a.rilevato_il).toLocaleString("it-IT")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
+
 
 
