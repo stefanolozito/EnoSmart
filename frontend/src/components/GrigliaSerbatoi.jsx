@@ -49,6 +49,34 @@ export default function GrigliaSerbatoi({
                 <span className="tank-percent">{percentuale}%</span>
               </div>
             </div>
+
+            <div className="tank-info">
+              <div className="tank-name">{s.nome}</div>
+              {massa ? (
+                <div className="tank-wine">
+                  <strong>{massa.vitigno}</strong> ({massa.annata})
+                </div>
+              ) : (
+                <div className="muted-text">
+                  {s.massa_corrente_id ? `Lotto: ${s.massa_corrente_id}` : "Nessun vino"}
+                </div>
+              )}
+              <div className="muted-text">
+                {s.volume_corrente_litri} / {s.capacita_litri} L
+              </div>
+              <div className="muted-text">{s.materiale}</div>
+            </div>
+
+            {!solaLettura && s.stato !== "RIMOSSO" && onRimuovi && (
+              <button
+                className="btn-secondary"
+                type="button"
+                disabled={s.stato === "OCCUPATO"}
+                onClick={() => onRimuovi(s)}
+              >
+                Rimuovi
+              </button>
+            )}
           </article>
         );
       })}
