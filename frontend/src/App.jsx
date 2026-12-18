@@ -6,6 +6,7 @@ import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
 import GestioneSoglie from "./components/GestioneSoglie.jsx";
 import LoginForm from "./components/LoginForm.jsx";
+import MonitoraggioRealtime from "./components/MonitoraggioRealtime.jsx";
 
 export default function App() {
   const [utente, setUtente] = useState(null);
@@ -138,6 +139,17 @@ export default function App() {
                   </button>
                   <button
                     className={
+                      sezioneManager === "monitoraggio"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneManager("monitoraggio")}
+                  >
+                    Monitoraggio Live
+                  </button>
+                  <button
+                    className={
                       sezioneManager === "enologi"
                         ? "nav-tab nav-tab-active"
                         : "nav-tab"
@@ -151,6 +163,7 @@ export default function App() {
                 {sezioneManager === "serbatoi" && <GestioneSerbatoi />}
                 {sezioneManager === "masse" && <GestioneMasse puoCreare />}
                 {sezioneManager === "soglie" && <GestioneSoglie />}
+                {sezioneManager === "monitoraggio" && <MonitoraggioRealtime />}
                 {sezioneManager === "enologi" && <GestioneEnologi />}
               </>
             ) : (
@@ -189,10 +202,22 @@ export default function App() {
                   >
                     Soglie
                   </button>
+                  <button
+                    className={
+                      sezioneEnologo === "monitoraggio"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneEnologo("monitoraggio")}
+                  >
+                    Monitoraggio Live
+                  </button>
                 </nav>
                 {sezioneEnologo === "serbatoi" && <GestioneSerbatoi solaLettura />}
                 {sezioneEnologo === "masse" && <GestioneMasse />}
                 {sezioneEnologo === "soglie" && <GestioneSoglie />}
+                {sezioneEnologo === "monitoraggio" && <MonitoraggioRealtime />}
               </>
             )}
           </>
