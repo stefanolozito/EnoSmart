@@ -85,6 +85,32 @@ export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
               </select>
             </div>
           </div>
+
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="massa-vitigno">Vitigno</label>
+              <input
+                id="massa-vitigno"
+                type="text"
+                value={form.vitigno}
+                onChange={(e) => aggiornaCampo("vitigno", e.target.value)}
+                maxLength={100}
+                required
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="massa-annata">Annata</label>
+              <input
+                id="massa-annata"
+                type="number"
+                min={1900}
+                max={2100}
+                value={form.annata}
+                onChange={(e) => aggiornaCampo("annata", e.target.value)}
+                required
+              />
+            </div>
+          </div>
         </form>
       )}
     </section>
