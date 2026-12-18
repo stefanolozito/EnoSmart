@@ -1,6 +1,9 @@
 function formattaDettaglio(dettaglio) {
   if (!dettaglio) return "";
   if (typeof dettaglio === "string") return dettaglio;
+  if (Array.isArray(dettaglio.anomalie) && dettaglio.anomalie.length > 0) {
+    return dettaglio.anomalie.join(", ");
+  }
   if (Array.isArray(dettaglio.violazioni) && dettaglio.violazioni.length > 0) {
     return dettaglio.violazioni.join(", ");
   }
