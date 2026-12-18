@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db import verifica_connessione
 from app.routes_auth import router as auth_router
+from app.routes_masse import router as masse_router
 from app.routes_serbatoi import router as serbatoi_router
 
 app = FastAPI(title="EnoSmart API", version="0.1.0")
@@ -18,6 +19,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(serbatoi_router)
+app.include_router(masse_router)
 
 
 @app.get("/health")
