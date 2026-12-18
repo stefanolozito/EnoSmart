@@ -1,8 +1,14 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter
+import psycopg
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+
+from app.auth import get_utente_corrente
+from app.db import get_db, inserisci_evento, inserisci_telemetria
+from app.routes_serbatoi import ricostruisci_serbatoi
+from app.routes_soglie import ricostruisci_soglie
 
 router = APIRouter(prefix="/telemetria", tags=["telemetria"])
 
@@ -53,3 +59,53 @@ def valuta_fuori_soglia(
         "densita_min": soglia["densita_min"],
         "densita_max": soglia["densita_max"],
     }
+
+
+@router.post("/{serbatoio_codice}", response_model=TelemetriaResponse, status_code=201)
+def acquisisci_telemetria(
+    serbatoio_codice: str,
+    dati: LetturaTelemetriaRequest,
+    utente: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = serbatoio_codice.strip().upper()
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            serbatoi = ricostruisci_serbatoi(cur)
+            serbatoio = serbatoi.get(codice)
+            if not serbatoio or serbatoio["stato"] == "RIMOSSO":
+                raise HTTPException(status_code=404, detail="Serbatoio non trovato")
+
+            soglia = ricostruisci_soglie(cur).get(codice)
+            fuori_soglia, dettaglio = valuta_fuori_soglia(
+                dati.temperatura, dati.densita, soglia
+            )
+            lettura = inserisci_telemetria(
+                cur,
+                serbatoio_id=codice,
+                massa_id=serbatoio["massa_corrente_id"],
+                rilevato_il=dati.rilevato_il,
+                temperatura=dati.temperatura,
+                densita=dati.densita,
+                fuori_soglia=fuori_soglia,
+                dettaglio_allarme=dettaglio,
+            )
+
+            if fuori_soglia:
+                inserisci_evento(
+                    cur,
+                    tipo_evento="ALLARME_TELEMETRIA",
+                    entita_tipo="SERBATOIO",
+                    entita_id=codice,
+                    dati={
+                        "telemetria_id": lettura["id"],
+                        "massa_id": serbatoio["massa_corrente_id"],
+                        "temperatura": dati.temperatura,
+                        "densita": dati.densita,
+                        **(dettaglio or {}),
+                    },
+                    utente_id=utente["id"],
+                )
+
+    return lettura
