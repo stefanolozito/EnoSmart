@@ -1,0 +1,99 @@
+import argparse
+import math
+import random
+from datetime import datetime, timedelta, timezone
+
+from psycopg.types.json import Jsonb
+
+from app.db import apri_connessione
+from app.routes_serbatoi import ricostruisci_serbatoi
+from app.routes_soglie import ricostruisci_soglie
+from app.routes_telemetria import valuta_fuori_soglia
+
+
+def genera_curva_fermentazione(
+    num_letture: int,
+    intervallo_minuti: int,
+    seed: int = 42,
+) -> list[tuple[datetime, float, float]]:
+    rng = random.Random(seed)
+    fine = datetime.now(timezone.utc)
+    inizio = fine - timedelta(minutes=intervallo_minuti * (num_letture - 1))
+    punti: list[tuple[datetime, float, float]] = []
+
+    for i in range(num_letture):
+        progresso = i / max(1, num_letture - 1)
+        sigmoide = 1.0 / (1.0 + math.exp(-10.0 * (progresso - 0.45)))
+
+        densita = 1.092 - 0.098 * sigmoide + rng.uniform(-0.0008, 0.0008)
+        campana_temp = math.exp(-((progresso - 0.42) ** 2) / 0.045)
+        temperatura = 17.0 + 10.5 * campana_temp + rng.uniform(-0.35, 0.35)
+
+        ts = inizio + timedelta(minutes=intervallo_minuti * i)
+        punti.append((ts, round(temperatura, 2), round(densita, 4)))
+
+    return punti
+
+
+def popola_telemetria(
+    serbatoio_codice: str,
+    num_letture: int = 2400,
+    intervallo_minuti: int = 6,
+) -> int:
+    codice = serbatoio_codice.strip().upper()
+    punti = genera_curva_fermentazione(num_letture, intervallo_minuti)
+
+    with apri_connessione() as conn:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                serbatoio = ricostruisci_serbatoi(cur).get(codice)
+                if not serbatoio or serbatoio["stato"] == "RIMOSSO":
+                    raise SystemExit(f"Serbatoio '{codice}' non trovato o rimosso.")
+
+                soglia = ricostruisci_soglie(cur).get(codice)
+                massa_id = serbatoio["massa_corrente_id"]
+
+                righe = []
+                for ts, temp, dens in punti:
+                    fuori, dettaglio = valuta_fuori_soglia(temp, dens, soglia)
+                    righe.append(
+                        (
+                            codice,
+                            massa_id,
+                            ts,
+                            temp,
+                            dens,
+                            fuori,
+                            Jsonb(dettaglio) if dettaglio else None,
+                        )
+                    )
+
+                cur.executemany(
+                    """
+                    INSERT INTO eventi_telemetria (
+                        serbatoio_id, massa_id, rilevato_il, temperatura,
+                        densita, fuori_soglia, dettaglio_allarme
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    righe,
+                )
+
+    return len(righe)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Genera letture telemetriche simulate per un serbatoio."
+    )
+    parser.add_argument("serbatoio", help="Codice del serbatoio (es. S01)")
+    parser.add_argument("--letture", type=int, default=2400, help="Numero letture (default: 2400)")
+    parser.add_argument("--intervallo", type=int, default=6, help="Minuti tra letture (default: 6)")
+    args = parser.parse_args()
+
+    inserite = popola_telemetria(args.serbatoio, args.letture, args.intervallo)
+    print(f"Inserite {inserite} letture per il serbatoio {args.serbatoio.strip().upper()}.")
+
+
+if __name__ == "__main__":
+    main()
