@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi, rimuoviSerbatoio } from "../api/serbatoi.js";
+import GrigliaSerbatoi from "./GrigliaSerbatoi.jsx";
 import NuovoSerbatoioForm from "./NuovoSerbatoioForm.jsx";
 
 function classeBadgeStato(stato) {
@@ -10,6 +12,8 @@ function classeBadgeStato(stato) {
 
 export default function GestioneSerbatoi({ solaLettura = false }) {
   const [serbatoi, setSerbatoi] = useState([]);
+  const [masse, setMasse] = useState([]);
+  const [vista, setVista] = useState("griglia");
   const [includiRimossi, setIncludiRimossi] = useState(false);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState("");
@@ -17,8 +21,11 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
   useEffect(() => {
     setCaricamento(true);
     setErrore("");
-    listaSerbatoi(includiRimossi)
-      .then((dati) => setSerbatoi(dati))
+    Promise.all([listaSerbatoi(includiRimossi), listaMasse().catch(() => [])])
+      .then(([datiSerbatoi, datiMasse]) => {
+        setSerbatoi(datiSerbatoi);
+        setMasse(datiMasse);
+      })
       .catch((err) => setErrore(err.message || "Errore nel caricamento dei serbatoi"))
       .finally(() => setCaricamento(false));
   }, [includiRimossi]);
@@ -56,14 +63,23 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
       <section className="panel-card">
         <div className="panel-header">
           <h2 className="panel-title">Parco serbatoi ({serbatoi.length})</h2>
-          <label className="checkbox-inline">
-            <input
-              type="checkbox"
-              checked={includiRimossi}
-              onChange={(e) => setIncludiRimossi(e.target.checked)}
-            />
-            Mostra rimossi
-          </label>
+          <div className="enologo-actions">
+            <button
+              className="btn-secondary"
+              type="button"
+              onClick={() => setVista((v) => (v === "griglia" ? "elenco" : "griglia"))}
+            >
+              {vista === "griglia" ? "Vista elenco" : "Vista griglia"}
+            </button>
+            <label className="checkbox-inline">
+              <input
+                type="checkbox"
+                checked={includiRimossi}
+                onChange={(e) => setIncludiRimossi(e.target.checked)}
+              />
+              Mostra rimossi
+            </label>
+          </div>
         </div>
         {errore && <p className="form-error" role="alert">{errore}</p>}
         {caricamento && <p className="muted-text">Caricamento in corso...</p>}
@@ -72,7 +88,16 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
           <p className="muted-text">Nessun serbatoio presente.</p>
         )}
 
-        {serbatoi.length > 0 && (
+        {serbatoi.length > 0 && vista === "griglia" && (
+          <GrigliaSerbatoi
+            serbatoi={serbatoi}
+            masse={masse}
+            solaLettura={solaLettura}
+            onRimuovi={handleRimuovi}
+          />
+        )}
+
+        {serbatoi.length > 0 && vista === "elenco" && (
           <ul className="enologi-list">
             {serbatoi.map((s) => (
               <li key={s.codice} className="enologo-row">
