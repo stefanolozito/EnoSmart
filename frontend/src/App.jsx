@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { getProfilo, getToken, logout } from "./api/auth.js";
+import { getAllarmiTelemetria } from "./api/telemetria.js";
+import BannerAllarmi from "./components/BannerAllarmi.jsx";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
 import GestioneMasse from "./components/GestioneMasse.jsx";
@@ -14,6 +16,7 @@ export default function App() {
   const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
   const [sezioneManager, setSezioneManager] = useState("serbatoi");
   const [sezioneEnologo, setSezioneEnologo] = useState("serbatoi");
+  const [allarmiGlobali, setAllarmiGlobali] = useState([]);
 
   useEffect(() => {
     const token = getToken();
@@ -25,6 +28,24 @@ export default function App() {
       .finally(() => setVerificaSessione(false));
   }, []);
 
+  useEffect(() => {
+    if (!utente || utente.cambio_password_richiesto) {
+      setAllarmiGlobali([]);
+      return undefined;
+    }
+
+    const caricaAllarmi = () => {
+      getAllarmiTelemetria()
+        .then((dati) => setAllarmiGlobali(dati))
+        .catch(() => {});
+    };
+
+    caricaAllarmi();
+    const timer = setInterval(caricaAllarmi, 5000);
+    return () => clearInterval(timer);
+  }, [utente]);
+
+  
   async function handleLoginSuccess(data) {
     if (data.utente) {
       setUtente(data.utente);
@@ -101,6 +122,8 @@ export default function App() {
             {mostraCambioPassword && (
               <CambiaPasswordForm onCompletato={handlePasswordAggiornata} />
             )}
+            {(utente.ruolo === "MANAGER" ? sezioneManager : sezioneEnologo) !==
+              "monitoraggio" && <BannerAllarmi allarmiAttivi={allarmiGlobali} />}
             {utente.ruolo === "MANAGER" ? (
               <>
                 <nav className="nav-tabs" aria-label="Sezioni Manager">
