@@ -25,8 +25,15 @@ export async function getTelemetriaRealtime(token = getToken()) {
   }));
 }
 
-export function getAllarmiTelemetria(_limite = 20, token = getToken()) {
+export function getAllarmiAttivi(token = getToken()) {
   return richiestaApi("/telemetria/realtime?solo_allarmi=true", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function getAllarmiTelemetria(limite = 20, token = getToken()) {
+  const params = new URLSearchParams({ limite: String(limite) });
+  return richiestaApi(`/telemetria/allarmi?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
