@@ -67,11 +67,52 @@ export default function AnalisiForm({
           Annulla
         </button>
       </div>
+
+      <form onSubmit={handleSubmit}>
+        <div className="form-grid">
+          {CAMPI_PARAMETRI.map((campo) => (
+            <div key={campo.key} className="form-field">
+              <label htmlFor={`anl-${campo.key}`}>{campo.label}</label>
+              <input
+                id={`anl-${campo.key}`}
+                type="number"
+                min={campo.min}
+                max={campo.max}
+                step={campo.step}
+                value={form[campo.key]}
+                onChange={(e) => aggiornaCampo(campo.key, e.target.value)}
+                required
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="anl-note">Note (opzionale)</label>
+          <input
+            id="anl-note"
+            type="text"
+            maxLength={255}
+            value={form.note}
+            onChange={(e) => aggiornaCampo("note", e.target.value)}
+          />
+        </div>
+
+        {errore && (
+          <p className="form-error" role="alert">
+            {errore}
+          </p>
+        )}
+
+        <button className="btn-primary" type="submit" disabled={caricamento}>
+          {caricamento
+            ? "Salvataggio in corso..."
+            : isAggiornamento
+              ? "Salva nuova versione"
+              : "Salva analisi"}
+        </button>
+      </form>
     </section>
   );
 }
-
-
-
-
 
