@@ -16,7 +16,7 @@ TIPI_EVENTO_CAMPIONAMENTO = ("CAMPIONAMENTO_RICHIESTO",)
 TIPI_EVENTO_ANALISI = ("ANALISI_INSERITA", "ANALISI_AGGIORNATA")
 
 
-class RichiestaCampionamentoRequest(BaseModel):
+class ChiediCampionamentoRequest(BaseModel):
     massa_id: str = Field(min_length=1, max_length=64)
     note: str | None = Field(default=None, max_length=255)
 
@@ -117,7 +117,7 @@ def ricostruisci_campionamenti(
 
 @router.post("/campionamenti", response_model=CampionamentoResponse, status_code=201)
 def richiedi_campionamento(
-    dati: RichiestaCampionamentoRequest,
+    dati: ChiediCampionamentoRequest,
     enologo: dict = Depends(richiedi_ruolo("ENOLOGO")),
     conn: psycopg.Connection = Depends(get_db),
 ):
