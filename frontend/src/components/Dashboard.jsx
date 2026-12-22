@@ -166,6 +166,48 @@ export default function Dashboard({ onNaviga }) {
             )}
           </div>
         </section>
+
+        <section
+          className="panel-card dash-card dash-card-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => onNaviga?.("masse")}
+          onKeyDown={(e) => gestisciTastiera(e, "masse")}
+        >
+          <div className="panel-header">
+            <h3 className="panel-title">Riepilogo Vini ({masse.length})</h3>
+            <span className="muted-text">Apri sezione</span>
+          </div>
+          {riepilogoVini.length === 0 ? (
+            <p className="muted-text">Nessuna massa o vino registrato.</p>
+          ) : (
+            <ul className="dash-list">
+              {riepilogoVini.slice(0, 6).map((v) => (
+                <li key={v.chiave} className="dash-list-row">
+                  <div>
+                    <strong>{v.vitigno}</strong> ({v.annata})
+                    <span className="muted-text"> - {v.lotti} lotti</span>
+                  </div>
+                  <div className="enologo-actions">
+                    <span className="badge badge-ok">{v.tipo}</span>
+                    <span className="muted-text">{v.litri} L</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel-card dash-card">
+          <div className="panel-header">
+            <h3 className="panel-title">Ultime Lavorazioni</h3>
+            <span className="muted-text">In preparazione</span>
+          </div>
+          <p className="muted-text">
+            Nessuna lavorazione registrata. Appena sara attiva la sezione
+            Lavorazioni potrai aprirla direttamente da questa scheda.
+          </p>
+        </section>
       </div>
     </div>
   );
