@@ -176,3 +176,58 @@ def lista_campionamenti(
         campionamenti = [c for c in campionamenti if c["stato"] == stato_norm]
 
     return sorted(campionamenti, key=lambda c: c["richiesto_il"], reverse=True)
+
+
+def _payload_parametri(dati: ParametriAnalisi) -> dict[str, Any]:
+    return {
+        "grado_alcolico": dati.grado_alcolico,
+        "acidita_totale": dati.acidita_totale,
+        "acidita_volatile": dati.acidita_volatile,
+        "ph": dati.ph,
+        "so2_totale": dati.so2_totale,
+        "so2_libera": dati.so2_libera,
+        "zuccheri_residui": dati.zuccheri_residui,
+        "note": dati.note.strip() if dati.note else None,
+    }
+
+
+@router.post("", response_model=AnalisiResponse, status_code=201)
+def inserisci_analisi(
+    dati: InserisciAnalisiRequest,
+    enologo: dict = Depends(richiedi_ruolo("ENOLOGO")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    camp_id = dati.campionamento_id.strip().upper()
+    analisi_id = f"ANL-{uuid4().hex[:8].upper()}"
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            campionamento = ricostruisci_campionamenti(cur).get(camp_id)
+            if not campionamento:
+                raise HTTPException(status_code=404, detail="Campionamento non trovato")
+            if campionamento["stato"] == "ANALIZZATO":
+                raise HTTPException(status_code=409, detail="Analisi gia inserita per questo campionamento")
+
+            payload = {
+                "campionamento_id": camp_id,
+                "massa_id": campionamento["massa_id"],
+                "versione": 1,
+                "aggiornamento_di_id": None,
+                **_payload_parametri(dati),
+            }
+            evento = inserisci_evento(
+                cur,
+                tipo_evento="ANALISI_INSERITA",
+                entita_tipo="ANALISI",
+                entita_id=analisi_id,
+                dati=payload,
+                utente_id=enologo["id"],
+            )
+
+    return {
+        "id": analisi_id,
+        "superata": False,
+        "rilevata_il": evento["avvenuto_il"],
+        "utente_id": enologo["id"],
+        **payload,
+    }
