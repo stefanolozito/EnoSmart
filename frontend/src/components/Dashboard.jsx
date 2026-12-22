@@ -69,6 +69,13 @@ export default function Dashboard({ onNaviga }) {
 
   const riepilogoVini = raggruppaVini(masse);
 
+  function gestisciTastiera(event, sezione) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onNaviga?.(sezione);
+    }
+  }
+
   return (
     <div className="dashboard-wrap">
       <section className="panel-card dashboard-clock">
@@ -77,7 +84,89 @@ export default function Dashboard({ onNaviga }) {
       </section>
 
       {caricamento && <p className="muted-text">Caricamento dashboard...</p>}
-      <div className="dashboard-grid" />
+      <div className="dashboard-grid">
+        <section
+          className="panel-card dash-card dash-card-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => onNaviga?.("serbatoi")}
+          onKeyDown={(e) => gestisciTastiera(e, "serbatoi")}
+        >
+          <div className="panel-header">
+            <h3 className="panel-title">Serbatoi ({serbatoi.length})</h3>
+            <span className="muted-text">Apri sezione</span>
+          </div>
+          {serbatoi.length === 0 ? (
+            <p className="muted-text">Nessun serbatoio attivo.</p>
+          ) : (
+            <div className="dash-tanks-mini">
+              {serbatoi.slice(0, 8).map((s) => {
+                const perc = s.capacita_litri
+                  ? Math.min(100, Math.round((s.volume_corrente_litri / s.capacita_litri) * 100))
+                  : 0;
+                return (
+                  <div key={s.codice} className="dash-tank-pill">
+                    <div className="dash-tank-pill-head">
+                      <strong>N° {s.codice}</strong>
+                      <span className={s.stato === "OCCUPATO" ? "badge badge-warn" : "badge badge-ok"}>
+                        {perc}%
+                      </span>
+                    </div>
+                    <div className="dash-bar">
+                      <div className="dash-bar-fill" style={{ width: `${perc}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section
+          className="panel-card dash-card dash-card-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => onNaviga?.("monitoraggio")}
+          onKeyDown={(e) => gestisciTastiera(e, "monitoraggio")}
+        >
+          <div className="panel-header">
+            <h3 className="panel-title">Telemetria Real-Time</h3>
+            <span className="muted-text">Apri sezione</span>
+          </div>
+          {telemetria.length === 0 ? (
+            <p className="muted-text">Nessuna lettura disponibile.</p>
+          ) : (
+            <ul className="dash-list">
+              {telemetria.slice(0, 4).map((t) => (
+                <li key={t.serbatoio_codice} className="dash-list-row">
+                  <strong>{t.serbatoio_codice}</strong>
+                  <span className="muted-text">
+                    {t.ultima_lettura
+                      ? `${t.ultima_lettura.temperatura} °C | ${t.ultima_lettura.densita}`
+                      : "In attesa"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="dash-subbox">
+            <strong>Log superamenti ({allarmi.length})</strong>
+            {allarmi.length === 0 ? (
+              <p className="muted-text">Tutti i parametri nella norma.</p>
+            ) : (
+              <ul className="dash-alarm-log">
+                {allarmi.slice(0, 4).map((a) => (
+                  <li key={a.id}>
+                    <strong>{a.serbatoio_id}</strong>:{" "}
+                    {a.dettaglio_allarme?.anomalie?.join(", ") || "Fuori soglia"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
