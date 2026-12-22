@@ -274,3 +274,42 @@ def aggiorna_analisi(
         "utente_id": enologo["id"],
         **payload,
     }
+
+
+@router.get("", response_model=list[AnalisiResponse])
+def lista_analisi(
+    massa_id: str | None = None,
+    includi_superate: bool = False,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        analisi = list(ricostruisci_analisi(cur).values())
+
+    if massa_id:
+        massa_norm = massa_id.strip().upper()
+        analisi = [a for a in analisi if a["massa_id"] == massa_norm]
+    if not includi_superate:
+        analisi = [a for a in analisi if not a["superata"]]
+
+    return sorted(analisi, key=lambda a: a["rilevata_il"], reverse=True)
+
+
+@router.get("/{analisi_id}/storico", response_model=list[AnalisiResponse])
+def storico_analisi(
+    analisi_id: str,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        tutte = ricostruisci_analisi(cur)
+
+    corrente = tutte.get(analisi_id.strip().upper())
+    if not corrente:
+        raise HTTPException(status_code=404, detail="Analisi non trovata")
+
+    versioni = [
+        a for a in tutte.values()
+        if a["campionamento_id"] == corrente["campionamento_id"]
+    ]
+    return sorted(versioni, key=lambda a: a["versione"])
