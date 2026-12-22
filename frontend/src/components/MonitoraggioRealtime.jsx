@@ -153,7 +153,13 @@ export default function MonitoraggioRealtime() {
                 <div>
                   <strong>{a.serbatoio_id}</strong>
                   <div className="muted-text">
-                    {a.temperatura} °C | densità {a.densita}
+                    <span style={{ color: "var(--danger)", fontWeight: 600 }}>
+                      {a.temperatura} °C
+                    </span>{" "}
+                    | densità{" "}
+                    <span style={{ color: "var(--danger)", fontWeight: 600 }}>
+                      {a.densita}
+                    </span>
                     {a.massa_id ? ` | Lotto: ${a.massa_id}` : ""}
                   </div>
                 </div>
