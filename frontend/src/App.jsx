@@ -106,7 +106,9 @@ export default function App() {
           )}
           <MenuAreaPersonale
             utente={utente}
+            sezioneAttiva={sezione}
             mostraCambioPassword={mostraCambioPassword}
+            onApriEnologi={() => setSezione("enologi")}
             onToggleCambioPassword={() => setMostraCambioPassword((prev) => !prev)}
             onLogout={handleLogout}
           />
@@ -123,7 +125,7 @@ export default function App() {
             {mostraCambioPassword && (
               <CambiaPasswordForm onCompletato={handlePasswordAggiornata} />
             )}
-            {sezione !== "monitoraggio" && (
+            {sezione !== "fermentazione" && (
               <BannerAllarmi allarmiAttivi={allarmiGlobali} />
             )}
             {sezione === "dashboard" && <Dashboard onNaviga={setSezione} />}
@@ -133,8 +135,12 @@ export default function App() {
             {sezione === "masse" && (
               <GestioneMasse puoCreare={utente.ruolo === "MANAGER"} />
             )}
-            {sezione === "soglie" && <GestioneSoglie />}
-            {sezione === "monitoraggio" && <MonitoraggioRealtime />}
+            {sezione === "fermentazione" && (
+              <>
+                <MonitoraggioRealtime />
+                <GestioneSoglie />
+              </>
+            )}
             {sezione === "enologi" && utente.ruolo === "MANAGER" && (
               <GestioneEnologi />
             )}

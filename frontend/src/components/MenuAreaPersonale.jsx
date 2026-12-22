@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 export default function MenuAreaPersonale({
   utente,
+  sezioneAttiva,
   mostraCambioPassword,
+  onApriEnologi,
   onToggleCambioPassword,
   onLogout,
 }) {
@@ -36,6 +38,24 @@ export default function MenuAreaPersonale({
             <strong>{utente.nome} {utente.cognome}</strong>
             <span className="muted-text">{utente.email}</span>
           </div>
+
+          {!utente.cambio_password_richiesto && utente.ruolo === "MANAGER" && (
+            <button
+              type="button"
+              role="menuitem"
+              className={
+                sezioneAttiva === "enologi"
+                  ? "dropdown-item dropdown-item-active"
+                  : "dropdown-item"
+              }
+              onClick={() => {
+                onApriEnologi?.();
+                setAperto(false);
+              }}
+            >
+              Gestione Enologi
+            </button>
+          )}
 
           {!utente.cambio_password_richiesto && (
             <button

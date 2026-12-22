@@ -126,8 +126,8 @@ export default function Dashboard({ onNaviga }) {
           className="panel-card dash-card dash-card-clickable"
           role="button"
           tabIndex={0}
-          onClick={() => onNaviga?.("monitoraggio")}
-          onKeyDown={(e) => gestisciTastiera(e, "monitoraggio")}
+          onClick={() => onNaviga?.("fermentazione")}
+          onKeyDown={(e) => gestisciTastiera(e, "fermentazione")}
         >
           <div className="panel-header">
             <h3 className="panel-title">Telemetria Real-Time</h3>

@@ -3,16 +3,13 @@ import { useEffect, useRef, useState } from "react";
 const SEZIONI_MANAGER = [
   { id: "serbatoi", label: "Parco Serbatoi" },
   { id: "masse", label: "Gestione Masse" },
-  { id: "soglie", label: "Soglie" },
-  { id: "monitoraggio", label: "Monitoraggio Live" },
-  { id: "enologi", label: "Gestione Enologi" },
+  { id: "fermentazione", label: "Controllo Fermentazione" },
 ];
 
 const SEZIONI_ENOLOGO = [
   { id: "serbatoi", label: "Parco Serbatoi" },
   { id: "masse", label: "Masse" },
-  { id: "soglie", label: "Soglie" },
-  { id: "monitoraggio", label: "Monitoraggio Live" },
+  { id: "fermentazione", label: "Controllo Fermentazione" },
 ];
 
 export default function MenuNavigazione({ ruolo, sezioneAttiva, onSeleziona }) {
