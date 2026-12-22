@@ -44,7 +44,60 @@ export default function RichiestaCampionamentoForm({ masseAttive = [], onCreato 
           {aperto ? "Chiudi" : "Apri modulo"}
         </button>
       </div>
+
+      {aperto && (
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="camp-massa">Massa attiva</label>
+              <select
+                id="camp-massa"
+                value={massaId}
+                onChange={(e) => setMassaId(e.target.value)}
+                required
+              >
+                <option value="">Seleziona una massa</option>
+                {masseAttive.map((m) => (
+                  <option key={m.codice_lotto} value={m.codice_lotto}>
+                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="camp-note">Note (opzionale)</label>
+              <input
+                id="camp-note"
+                type="text"
+                maxLength={255}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Es. Controllo fine fermentazione"
+              />
+            </div>
+          </div>
+
+          {masseAttive.length === 0 && (
+            <p className="muted-text">Nessuna massa attiva disponibile.</p>
+          )}
+          {errore && (
+            <p className="form-error" role="alert">
+              {errore}
+            </p>
+          )}
+
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={caricamento || masseAttive.length === 0}
+          >
+            {caricamento ? "Invio in corso..." : "Richiedi campionamento"}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
+
 
