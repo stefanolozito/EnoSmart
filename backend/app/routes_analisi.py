@@ -231,3 +231,46 @@ def inserisci_analisi(
         "utente_id": enologo["id"],
         **payload,
     }
+
+
+@router.post("/{analisi_id}/aggiorna", response_model=AnalisiResponse, status_code=201)
+def aggiorna_analisi(
+    analisi_id: str,
+    dati: ParametriAnalisi,
+    enologo: dict = Depends(richiedi_ruolo("ENOLOGO")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    prec_id = analisi_id.strip().upper()
+    nuova_id = f"ANL-{uuid4().hex[:8].upper()}"
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            precedente = ricostruisci_analisi(cur).get(prec_id)
+            if not precedente:
+                raise HTTPException(status_code=404, detail="Analisi non trovata")
+            if precedente["superata"]:
+                raise HTTPException(status_code=409, detail="Esiste gia un aggiornamento piu recente")
+
+            payload = {
+                "campionamento_id": precedente["campionamento_id"],
+                "massa_id": precedente["massa_id"],
+                "versione": precedente["versione"] + 1,
+                "aggiornamento_di_id": prec_id,
+                **_payload_parametri(dati),
+            }
+            evento = inserisci_evento(
+                cur,
+                tipo_evento="ANALISI_AGGIORNATA",
+                entita_tipo="ANALISI",
+                entita_id=nuova_id,
+                dati=payload,
+                utente_id=enologo["id"],
+            )
+
+    return {
+        "id": nuova_id,
+        "superata": False,
+        "rilevata_il": evento["avvenuto_il"],
+        "utente_id": enologo["id"],
+        **payload,
+    }
