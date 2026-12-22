@@ -1,11 +1,14 @@
 from datetime import datetime
 from typing import Any
+from uuid import uuid4
 
 import psycopg
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.db import leggi_eventi_per_tipo
+from app.auth import get_utente_corrente, richiedi_ruolo
+from app.db import get_db, inserisci_evento, leggi_eventi_per_tipo
+from app.routes_masse import ricostruisci_masse
 
 router = APIRouter(prefix="/analisi", tags=["analisi"])
 
@@ -110,3 +113,66 @@ def ricostruisci_campionamenti(
         }
 
     return campionamenti
+
+
+@router.post("/campionamenti", response_model=CampionamentoResponse, status_code=201)
+def richiedi_campionamento(
+    dati: RichiestaCampionamentoRequest,
+    enologo: dict = Depends(richiedi_ruolo("ENOLOGO")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    massa_id = dati.massa_id.strip().upper()
+    camp_id = f"CAMP-{uuid4().hex[:8].upper()}"
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            massa = ricostruisci_masse(cur).get(massa_id)
+            if not massa:
+                raise HTTPException(status_code=404, detail="Massa non trovata")
+            if massa["stato"] == "CHIUSA":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Impossibile campionare una massa chiusa",
+                )
+
+            payload = {
+                "massa_id": massa_id,
+                "serbatoio_codice": massa["serbatoio_codice"],
+                "note": dati.note.strip() if dati.note else None,
+            }
+            evento = inserisci_evento(
+                cur,
+                tipo_evento="CAMPIONAMENTO_RICHIESTO",
+                entita_tipo="CAMPIONAMENTO",
+                entita_id=camp_id,
+                dati=payload,
+                utente_id=enologo["id"],
+            )
+
+    return {
+        "id": camp_id,
+        "stato": "RICHIESTO",
+        "richiesto_il": evento["avvenuto_il"],
+        "utente_id": enologo["id"],
+        **payload,
+    }
+
+
+@router.get("/campionamenti", response_model=list[CampionamentoResponse])
+def lista_campionamenti(
+    massa_id: str | None = None,
+    stato: str | None = None,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        campionamenti = list(ricostruisci_campionamenti(cur).values())
+
+    if massa_id:
+        massa_norm = massa_id.strip().upper()
+        campionamenti = [c for c in campionamenti if c["massa_id"] == massa_norm]
+    if stato:
+        stato_norm = stato.strip().upper()
+        campionamenti = [c for c in campionamenti if c["stato"] == stato_norm]
+
+    return sorted(campionamenti, key=lambda c: c["richiesto_il"], reverse=True)
