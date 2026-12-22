@@ -148,26 +148,35 @@ export default function MonitoraggioRealtime() {
           <p className="muted-text">Nessun allarme fuori soglia registrato.</p>
         ) : (
           <ul className="enologi-list">
-            {allarmiRecenti.map((a) => (
-              <li key={a.id} className="enologo-row">
-                <div>
-                  <strong>{a.serbatoio_id}</strong>
-                  <div className="muted-text">
-                    <span style={{ color: "var(--danger)", fontWeight: 600 }}>
-                      {a.temperatura} °C
-                    </span>{" "}
-                    | densità{" "}
-                    <span style={{ color: "var(--danger)", fontWeight: 600 }}>
-                      {a.densita}
-                    </span>
-                    {a.massa_id ? ` | Lotto: ${a.massa_id}` : ""}
+            {allarmiRecenti.map((a) => {
+              const d = a.dettaglio_allarme;
+              const tempFuori =
+                d != null && (a.temperatura < d.temp_min || a.temperatura > d.temp_max);
+              const densFuori =
+                d != null && (a.densita < d.densita_min || a.densita > d.densita_max);
+              const stileAllarme = { color: "var(--danger)", fontWeight: 600 };
+
+              return (
+                <li key={a.id} className="enologo-row">
+                  <div>
+                    <strong>{a.serbatoio_id}</strong>
+                    <div className="muted-text">
+                      <span style={tempFuori ? stileAllarme : undefined}>
+                        {a.temperatura} °C
+                      </span>{" "}
+                      | densità{" "}
+                      <span style={densFuori ? stileAllarme : undefined}>
+                        {a.densita}
+                      </span>
+                      {a.massa_id ? ` | Lotto: ${a.massa_id}` : ""}
+                    </div>
                   </div>
-                </div>
-                <span className="muted-text">
-                  {new Date(a.rilevato_il).toLocaleString("it-IT")}
-                </span>
-              </li>
-            ))}
+                  <span className="muted-text">
+                    {new Date(a.rilevato_il).toLocaleString("it-IT")}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
