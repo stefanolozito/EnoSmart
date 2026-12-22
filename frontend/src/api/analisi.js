@@ -32,3 +32,35 @@ export function listaAnalisi(filtri = {}, token = getToken()) {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+export function inserisciAnalisi(dati, token = getToken()) {
+  return richiestaApi("/analisi", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(dati),
+  });
+}
+
+export function aggiornaAnalisi(analisiId, dati, token = getToken()) {
+  return richiestaApi(`/analisi/${encodeURIComponent(analisiId)}/aggiorna`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(dati),
+  });
+}
+
+export function storicoAnalisi(analisiId, token = getToken()) {
+  return richiestaApi(`/analisi/${encodeURIComponent(analisiId)}/storico`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+
+
+
