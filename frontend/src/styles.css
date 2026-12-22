@@ -424,6 +424,7 @@ body {
   flex-direction: column;
   gap: 0.15rem;
 }
+
 .app-menu {
   display: flex;
   flex-wrap: wrap;
@@ -456,4 +457,50 @@ body {
 
 .menu-item-active:hover {
   background: var(--accent-hover);
+}
+
+.dashboard-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.dashboard-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+}
+
+.dashboard-clock .panel-title,
+.dashboard-clock p {
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1.25rem;
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dash-card-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.dash-card-clickable:hover,
+.dash-card-clickable:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(107, 29, 42, 0.1);
+  transform: translateY(-2px);
+  outline: none;
 }
