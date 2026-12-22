@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getProfilo, getToken, logout } from "./api/auth.js";
-import { getAllarmiTelemetria } from "./api/telemetria.js";
+import { getAllarmiAttivi } from "./api/telemetria.js";
 import BannerAllarmi from "./components/BannerAllarmi.jsx";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
@@ -35,7 +35,7 @@ export default function App() {
     }
 
     const caricaAllarmi = () => {
-      getAllarmiTelemetria()
+      getAllarmiAttivi()
         .then((dati) => setAllarmiGlobali(dati))
         .catch(() => {});
     };
