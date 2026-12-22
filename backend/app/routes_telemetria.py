@@ -140,6 +140,36 @@ def telemetria_realtime(
     return ultime
 
 
+# Mostra gli ultimi 10 allarmi nel banner "Allarmi recenti"
+@router.get("/allarmi", response_model=list[TelemetriaResponse])
+def storico_allarmi(
+    limite: int = Query(default=10, ge=1, le=200),
+    serbatoio_codice: str | None = None,
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    condizioni = ["fuori_soglia = TRUE"]
+    parametri: list[Any] = []
+    if serbatoio_codice:
+        condizioni.append("serbatoio_id = %s")
+        parametri.append(serbatoio_codice.strip().upper())
+    parametri.append(limite)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT id, serbatoio_id, massa_id, rilevato_il,
+                   temperatura, densita, fuori_soglia, dettaglio_allarme
+            FROM eventi_telemetria
+            WHERE {' AND '.join(condizioni)}
+            ORDER BY rilevato_il DESC, id DESC
+            LIMIT %s
+            """,
+            parametri,
+        )
+        return list(cur.fetchall())
+
+
 @router.get("/{serbatoio_codice}/ultima", response_model=TelemetriaResponse)
 def ultima_lettura_serbatoio(
     serbatoio_codice: str,
