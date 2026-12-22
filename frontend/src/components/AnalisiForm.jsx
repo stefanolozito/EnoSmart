@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { aggiornaAnalisi, inserisciAnalisi } from "../api/analisi.js";
+
+const CAMPI_PARAMETRI = [
+  { key: "grado_alcolico", label: "Grado alcolico (% vol)", min: 0, max: 25, step: "0.1" },
+  { key: "acidita_totale", label: "Acidità totale (g/L)", min: 0, max: 30, step: "0.1" },
+  { key: "acidita_volatile", label: "Acidità volatile (g/L)", min: 0, max: 5, step: "0.01" },
+  { key: "ph", label: "pH", min: 2, max: 5, step: "0.01" },
+  { key: "so2_totale", label: "SO2 totale (mg/L)", min: 0, max: 500, step: "1" },
+  { key: "so2_libera", label: "SO2 libera (mg/L)", min: 0, max: 200, step: "1" },
+  { key: "zuccheri_residui", label: "Zuccheri residui (g/L)", min: 0, max: 400, step: "0.1" },
+];
+
+function creaStatoIniziale(analisi) {
+  const stato = { note: analisi?.note || "" };
+  for (const campo of CAMPI_PARAMETRI) {
+    stato[campo.key] = analisi ? String(analisi[campo.key]) : "";
+  }
+  return stato;
+}
+
+export default function AnalisiForm({
+  campionamento = null,
+  analisiDaAggiornare = null,
+  onSalvata,
+  onAnnulla,
+}) {
+  const [form, setForm] = useState(() => creaStatoIniziale(analisiDaAggiornare));
+  const [errore, setErrore] = useState("");
+  const [caricamento, setCaricamento] = useState(false);
+
+  const isAggiornamento = Boolean(analisiDaAggiornare);
+
+  function aggiornaCampo(campo, valore) {
+    setForm((prev) => ({ ...prev, [campo]: valore }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setErrore("");
+    setCaricamento(true);
+    const parametri = { note: form.note.trim() || null };
+    for (const campo of CAMPI_PARAMETRI) {
+      parametri[campo.key] = Number(form[campo.key]);
+    }
+    try {
+      const salvata = isAggiornamento
+        ? await aggiornaAnalisi(analisiDaAggiornare.id, parametri)
+        : await inserisciAnalisi({ campionamento_id: campionamento.id, ...parametri });
+      onSalvata?.(salvata);
+    } catch (err) {
+      setErrore(err.message || "Impossibile salvare l'analisi");
+    } finally {
+      setCaricamento(false);
+    }
+  }
+
+  return (
+    <section className="panel-card">
+      <div className="panel-header">
+        <h2 className="panel-title">
+          {isAggiornamento
+            ? `Aggiorna analisi ${analisiDaAggiornare.id} (v${analisiDaAggiornare.versione + 1})`
+            : `Inserisci analisi per ${campionamento?.id} (${campionamento?.massa_id})`}
+        </h2>
+        <button className="btn-secondary" type="button" onClick={onAnnulla}>
+          Annulla
+        </button>
+      </div>
+    </section>
+  );
+}
+
+
+
+
+
