@@ -1,5 +1,6 @@
-const VOCI_MANAGER = [
-  { id: "dashboard", label: "Dashboard" },
+import { useEffect, useRef, useState } from "react";
+
+const SEZIONI_MANAGER = [
   { id: "serbatoi", label: "Parco Serbatoi" },
   { id: "masse", label: "Gestione Masse" },
   { id: "soglie", label: "Soglie" },
@@ -7,8 +8,7 @@ const VOCI_MANAGER = [
   { id: "enologi", label: "Gestione Enologi" },
 ];
 
-const VOCI_ENOLOGO = [
-  { id: "dashboard", label: "Dashboard" },
+const SEZIONI_ENOLOGO = [
   { id: "serbatoi", label: "Parco Serbatoi" },
   { id: "masse", label: "Masse" },
   { id: "soglie", label: "Soglie" },
@@ -16,22 +16,66 @@ const VOCI_ENOLOGO = [
 ];
 
 export default function MenuNavigazione({ ruolo, sezioneAttiva, onSeleziona }) {
-  const voci = ruolo === "MANAGER" ? VOCI_MANAGER : VOCI_ENOLOGO;
+  const [aperto, setAperto] = useState(false);
+  const contenitoreRef = useRef(null);
+  const sezioni = ruolo === "MANAGER" ? SEZIONI_MANAGER : SEZIONI_ENOLOGO;
+  const attivaNelMenu = sezioni.find((s) => s.id === sezioneAttiva);
+
+  useEffect(() => {
+    function chiudiSeFuori(event) {
+      if (contenitoreRef.current && !contenitoreRef.current.contains(event.target)) {
+        setAperto(false);
+      }
+    }
+    document.addEventListener("mousedown", chiudiSeFuori);
+    return () => document.removeEventListener("mousedown", chiudiSeFuori);
+  }, []);
+
+  function scegli(id) {
+    onSeleziona(id);
+    setAperto(false);
+  }
 
   return (
-    <nav className="app-menu" aria-label="Menu principale">
-      {voci.map((voce) => (
+    <nav className="topbar-nav" aria-label="Menu principale" ref={contenitoreRef}>
+      <button
+        type="button"
+        className={sezioneAttiva === "dashboard" ? "menu-item menu-item-active" : "btn-secondary"}
+        onClick={() => scegli("dashboard")}
+      >
+        Home
+      </button>
+
+      <div className="dropdown">
         <button
-          key={voce.id}
           type="button"
-          className={
-            sezioneAttiva === voce.id ? "menu-item menu-item-active" : "menu-item"
-          }
-          onClick={() => onSeleziona(voce.id)}
+          className={attivaNelMenu ? "menu-item menu-item-active" : "btn-secondary"}
+          aria-expanded={aperto}
+          onClick={() => setAperto((prev) => !prev)}
         >
-          {voce.label}
+          {attivaNelMenu ? `Menu: ${attivaNelMenu.label}` : "Menu"}
         </button>
-      ))}
+
+        {aperto && (
+          <div className="dropdown-panel" role="menu">
+            {sezioni.map((voce) => (
+              <button
+                key={voce.id}
+                type="button"
+                role="menuitem"
+                className={
+                  sezioneAttiva === voce.id
+                    ? "dropdown-item dropdown-item-active"
+                    : "dropdown-item"
+                }
+                onClick={() => scegli(voce.id)}
+              >
+                {voce.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </nav>
   );
 }
