@@ -11,7 +11,7 @@ from app.routes_serbatoi import ricostruisci_serbatoi
 from app.routes_soglie import ricostruisci_soglie
 from app.routes_telemetria import valuta_fuori_soglia
 
-
+# Genera una curva fermentativa semi-realistica di 2400 letture nell'arco di 6 minuti
 def genera_curva_fermentazione(
     num_letture: int,
     intervallo_minuti: int,
@@ -83,6 +83,8 @@ def popola_telemetria(
     return len(righe)
 
 
+# Simula una curva fermentativa semi-realistica live
+# inviando una lettura al secondo per 1 minuto
 def simula_telemetria_live(
     serbatoio_codice: str,
     durata_secondi: int = 60,
