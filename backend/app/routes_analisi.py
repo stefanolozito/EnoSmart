@@ -1,7 +1,11 @@
 from datetime import datetime
+from typing import Any
 
+import psycopg
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
+
+from app.db import leggi_eventi_per_tipo
 
 router = APIRouter(prefix="/analisi", tags=["analisi"])
 
@@ -48,3 +52,61 @@ class AnalisiResponse(ParametriAnalisi):
     aggiornamento_di_id: str | None = None
     rilevata_il: datetime
     utente_id: int | None = None
+
+
+def ricostruisci_analisi(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
+    eventi = leggi_eventi_per_tipo(cur, TIPI_EVENTO_ANALISI, entita_tipo="ANALISI")
+    analisi: dict[str, dict[str, Any]] = {}
+
+    for ev in eventi:
+        analisi_id = ev["entita_id"]
+        dati = ev["dati"]
+        prec_id = dati.get("aggiornamento_di_id")
+        if ev["tipo_evento"] == "ANALISI_AGGIORNATA" and prec_id in analisi:
+            analisi[prec_id]["superata"] = True
+
+        analisi[analisi_id] = {
+            "id": analisi_id,
+            "campionamento_id": dati["campionamento_id"],
+            "massa_id": dati["massa_id"],
+            "versione": int(dati.get("versione", 1)),
+            "superata": False,
+            "aggiornamento_di_id": prec_id,
+            "grado_alcolico": float(dati["grado_alcolico"]),
+            "acidita_totale": float(dati["acidita_totale"]),
+            "acidita_volatile": float(dati["acidita_volatile"]),
+            "ph": float(dati["ph"]),
+            "so2_totale": float(dati["so2_totale"]),
+            "so2_libera": float(dati["so2_libera"]),
+            "zuccheri_residui": float(dati["zuccheri_residui"]),
+            "note": dati.get("note"),
+            "rilevata_il": ev["avvenuto_il"],
+            "utente_id": ev["utente_id"],
+        }
+
+    return analisi
+
+
+def ricostruisci_campionamenti(
+    cur: psycopg.Cursor,
+    analisi: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    eventi = leggi_eventi_per_tipo(cur, TIPI_EVENTO_CAMPIONAMENTO, entita_tipo="CAMPIONAMENTO")
+    analisi_map = analisi if analisi is not None else ricostruisci_analisi(cur)
+    camp_analizzati = {a["campionamento_id"] for a in analisi_map.values()}
+    campionamenti: dict[str, dict[str, Any]] = {}
+
+    for ev in eventi:
+        camp_id = ev["entita_id"]
+        dati = ev["dati"]
+        campionamenti[camp_id] = {
+            "id": camp_id,
+            "massa_id": dati["massa_id"],
+            "serbatoio_codice": dati.get("serbatoio_codice"),
+            "stato": "ANALIZZATO" if camp_id in camp_analizzati else "RICHIESTO",
+            "note": dati.get("note"),
+            "richiesto_il": ev["avvenuto_il"],
+            "utente_id": ev["utente_id"],
+        }
+
+    return campionamenti
