@@ -3,20 +3,22 @@ import { getProfilo, getToken, logout } from "./api/auth.js";
 import { getAllarmiAttivi } from "./api/telemetria.js";
 import BannerAllarmi from "./components/BannerAllarmi.jsx";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
+import Dashboard from "./components/Dashboard.jsx";
 import GestioneAnalisi from "./components/GestioneAnalisi.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
 import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
 import GestioneSoglie from "./components/GestioneSoglie.jsx";
 import LoginForm from "./components/LoginForm.jsx";
+import MenuAreaPersonale from "./components/MenuAreaPersonale.jsx";
+import MenuNavigazione from "./components/MenuNavigazione.jsx";
 import MonitoraggioRealtime from "./components/MonitoraggioRealtime.jsx";
 
 export default function App() {
   const [utente, setUtente] = useState(null);
   const [verificaSessione, setVerificaSessione] = useState(Boolean(getToken()));
   const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
-  const [sezioneManager, setSezioneManager] = useState("serbatoi");
-  const [sezioneEnologo, setSezioneEnologo] = useState("serbatoi");
+  const [sezione, setSezione] = useState("dashboard");
   const [allarmiGlobali, setAllarmiGlobali] = useState([]);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function App() {
 
   
   async function handleLoginSuccess(data) {
+    setSezione("dashboard");
     if (data.utente) {
       setUtente(data.utente);
       return;
@@ -60,8 +63,7 @@ export default function App() {
     logout();
     setUtente(null);
     setMostraCambioPassword(false);
-    setSezioneManager("serbatoi");
-    setSezioneEnologo("serbatoi");
+    setSezione("dashboard");
   }
 
   function handlePasswordAggiornata() {
@@ -90,26 +92,27 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div>
-          <h1 className="auth-title">
-            {utente.ruolo === "MANAGER" ? "Area Manager" : "Area Enologo"}
-          </h1>
+          <h1 className="auth-title">EnoSmart</h1>
           <p className="muted-text">
-            {utente.nome} {utente.cognome} ({utente.email})
+            {utente.ruolo === "MANAGER" ? "Area Manager" : "Area Enologo"}
           </p>
         </div>
         <div className="topbar-actions">
           {!utente.cambio_password_richiesto && (
-            <button
-              className="btn-secondary"
-              type="button"
-              onClick={() => setMostraCambioPassword((prev) => !prev)}
-            >
-              {mostraCambioPassword ? "Chiudi cambio password" : "Cambia password"}
-            </button>
+            <MenuNavigazione
+              ruolo={utente.ruolo}
+              sezioneAttiva={sezione}
+              onSeleziona={setSezione}
+            />
           )}
-          <button className="btn-secondary" type="button" onClick={handleLogout}>
-            Esci
-          </button>
+          <MenuAreaPersonale
+            utente={utente}
+            sezioneAttiva={sezione}
+            mostraCambioPassword={mostraCambioPassword}
+            onApriEnologi={() => setSezione("enologi")}
+            onToggleCambioPassword={() => setMostraCambioPassword((prev) => !prev)}
+            onLogout={handleLogout}
+          />
         </div>
       </header>
       <main className="manager-stack">
@@ -123,150 +126,27 @@ export default function App() {
             {mostraCambioPassword && (
               <CambiaPasswordForm onCompletato={handlePasswordAggiornata} />
             )}
-            {(utente.ruolo === "MANAGER" ? sezioneManager : sezioneEnologo) !==
-              "monitoraggio" && <BannerAllarmi allarmiAttivi={allarmiGlobali} />}
-            {utente.ruolo === "MANAGER" ? (
+            {sezione !== "fermentazione" && (
+              <BannerAllarmi allarmiAttivi={allarmiGlobali} />
+            )}
+            {sezione === "dashboard" && <Dashboard onNaviga={setSezione} />}
+            {sezione === "serbatoi" && (
+              <GestioneSerbatoi solaLettura={utente.ruolo !== "MANAGER"} />
+            )}
+            {sezione === "masse" && (
+              <GestioneMasse puoCreare={utente.ruolo === "MANAGER"} />
+            )}
+            {sezione === "fermentazione" && (
               <>
-                <nav className="nav-tabs" aria-label="Sezioni Manager">
-                  <button
-                    className={
-                      sezioneManager === "serbatoi"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneManager("serbatoi")}
-                  >
-                    Parco Serbatoi
-                  </button>
-                  <button
-                    className={
-                      sezioneManager === "masse"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneManager("masse")}
-                  >
-                    Gestione Masse
-                  </button>
-                  <button
-                    className={
-                      sezioneManager === "soglie"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneManager("soglie")}
-                  >
-                    Soglie
-                  </button>
-                  <button
-                    className={
-                      sezioneManager === "monitoraggio"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneManager("monitoraggio")}
-                  >
-                    Monitoraggio Live
-                  </button>
-                  <button
-                    className={
-                      sezioneManager === "analisi"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneManager("analisi")}
-                  >
-                    Analisi
-                  </button>
-                  <button
-                    className={
-                      sezioneManager === "enologi"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneManager("enologi")}
-                  >
-                    Gestione Enologi
-                  </button>
-                </nav>
-                {sezioneManager === "serbatoi" && <GestioneSerbatoi />}
-                {sezioneManager === "masse" && <GestioneMasse puoCreare />}
-                {sezioneManager === "soglie" && <GestioneSoglie />}
-                {sezioneManager === "monitoraggio" && <MonitoraggioRealtime />}
-                {sezioneManager === "analisi" && <GestioneAnalisi solaLettura />}
-                {sezioneManager === "enologi" && <GestioneEnologi />}
+                <MonitoraggioRealtime />
+                <GestioneSoglie />
               </>
-            ) : (
-              <>
-                <nav className="nav-tabs" aria-label="Sezioni Enologo">
-                  <button
-                    className={
-                      sezioneEnologo === "serbatoi"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneEnologo("serbatoi")}
-                  >
-                    Parco Serbatoi
-                  </button>
-                  <button
-                    className={
-                      sezioneEnologo === "masse"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneEnologo("masse")}
-                  >
-                    Masse
-                  </button>
-                  <button
-                    className={
-                      sezioneEnologo === "soglie"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneEnologo("soglie")}
-                  >
-                    Soglie
-                  </button>
-                  <button
-                    className={
-                      sezioneEnologo === "monitoraggio"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneEnologo("monitoraggio")}
-                  >
-                    Monitoraggio Live
-                  </button>
-                  <button
-                    className={
-                      sezioneEnologo === "analisi"
-                        ? "nav-tab nav-tab-active"
-                        : "nav-tab"
-                    }
-                    type="button"
-                    onClick={() => setSezioneEnologo("analisi")}
-                  >
-                    Analisi
-                  </button>
-                </nav>
-                {sezioneEnologo === "serbatoi" && <GestioneSerbatoi solaLettura />}
-                {sezioneEnologo === "masse" && <GestioneMasse />}
-                {sezioneEnologo === "soglie" && <GestioneSoglie />}
-                {sezioneEnologo === "monitoraggio" && <MonitoraggioRealtime />}
-                {sezioneEnologo === "analisi" && <GestioneAnalisi />}
-              </>
+            )}
+            {sezione === "analisi" && (
+              <GestioneAnalisi solaLettura={utente.ruolo !== "ENOLOGO"} />
+            )}
+            {sezione === "enologi" && utente.ruolo === "MANAGER" && (
+              <GestioneEnologi />
             )}
           </>
         )}
