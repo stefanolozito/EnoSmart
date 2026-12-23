@@ -3,6 +3,7 @@ import { getProfilo, getToken, logout } from "./api/auth.js";
 import { getAllarmiAttivi } from "./api/telemetria.js";
 import BannerAllarmi from "./components/BannerAllarmi.jsx";
 import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
+import GestioneAnalisi from "./components/GestioneAnalisi.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
 import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
@@ -173,6 +174,17 @@ export default function App() {
                   </button>
                   <button
                     className={
+                      sezioneManager === "analisi"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneManager("analisi")}
+                  >
+                    Analisi
+                  </button>
+                  <button
+                    className={
                       sezioneManager === "enologi"
                         ? "nav-tab nav-tab-active"
                         : "nav-tab"
@@ -187,6 +199,7 @@ export default function App() {
                 {sezioneManager === "masse" && <GestioneMasse puoCreare />}
                 {sezioneManager === "soglie" && <GestioneSoglie />}
                 {sezioneManager === "monitoraggio" && <MonitoraggioRealtime />}
+                {sezioneManager === "analisi" && <GestioneAnalisi solaLettura />}
                 {sezioneManager === "enologi" && <GestioneEnologi />}
               </>
             ) : (
@@ -236,11 +249,23 @@ export default function App() {
                   >
                     Monitoraggio Live
                   </button>
+                  <button
+                    className={
+                      sezioneEnologo === "analisi"
+                        ? "nav-tab nav-tab-active"
+                        : "nav-tab"
+                    }
+                    type="button"
+                    onClick={() => setSezioneEnologo("analisi")}
+                  >
+                    Analisi
+                  </button>
                 </nav>
                 {sezioneEnologo === "serbatoi" && <GestioneSerbatoi solaLettura />}
                 {sezioneEnologo === "masse" && <GestioneMasse />}
                 {sezioneEnologo === "soglie" && <GestioneSoglie />}
                 {sezioneEnologo === "monitoraggio" && <MonitoraggioRealtime />}
+                {sezioneEnologo === "analisi" && <GestioneAnalisi />}
               </>
             )}
           </>
