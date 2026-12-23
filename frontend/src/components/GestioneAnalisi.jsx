@@ -102,10 +102,48 @@ export default function GestioneAnalisi({ solaLettura = false }) {
           </ul>
         )}
       </section>
+
+      <section className="panel-card">
+        <h2 className="panel-title">Analisi di laboratorio ({analisi.length})</h2>
+        {!caricamento && analisi.length === 0 ? (
+          <p className="muted-text">Nessuna analisi registrata.</p>
+        ) : (
+          <ul className="enologi-list">
+            {analisi.map((a) => (
+              <li key={a.id} className="enologo-row">
+                <div>
+                  <strong>{a.id}</strong> - Lotto {a.massa_id} (v{a.versione})
+                  <div className="muted-text">
+                    Alcol: {a.grado_alcolico}% | pH: {a.ph} | Acidità tot.:{" "}
+                    {a.acidita_totale} g/L | Vol.: {a.acidita_volatile} g/L
+                  </div>
+                  <div className="muted-text">
+                    SO2 tot.: {a.so2_totale} mg/L | SO2 lib.: {a.so2_libera} mg/L |
+                    Zuccheri: {a.zuccheri_residui} g/L
+                  </div>
+                  {a.note && <div className="muted-text">{a.note}</div>}
+                </div>
+                <div className="enologo-actions">
+                  <span className="badge badge-ok">v{a.versione}</span>
+                  {!solaLettura && !a.superata && (
+                    <button
+                      className="btn-secondary"
+                      type="button"
+                      onClick={() => {
+                        setCampionamentoAttivo(null);
+                        setAnalisiDaAggiornare(a);
+                      }}
+                    >
+                      Aggiorna
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
-
-  
 }
-
 
