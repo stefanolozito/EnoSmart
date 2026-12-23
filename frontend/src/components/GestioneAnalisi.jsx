@@ -63,8 +63,49 @@ export default function GestioneAnalisi({ solaLettura = false }) {
       )}
       {errore && <p className="form-error" role="alert">{errore}</p>}
       {caricamento && <p className="muted-text">Caricamento in corso...</p>}
+
+      <section className="panel-card">
+        <h2 className="panel-title">Campionamenti ({campionamenti.length})</h2>
+        {!caricamento && campionamenti.length === 0 ? (
+          <p className="muted-text">Nessun campionamento richiesto.</p>
+        ) : (
+          <ul className="enologi-list">
+            {campionamenti.map((c) => (
+              <li key={c.id} className="enologo-row">
+                <div>
+                  <strong>{c.id}</strong> - Lotto {c.massa_id}
+                  <div className="muted-text">
+                    Serbatoio: {c.serbatoio_codice || "N/D"} |{" "}
+                    {new Date(c.richiesto_il).toLocaleString("it-IT")}
+                  </div>
+                  {c.note && <div className="muted-text">{c.note}</div>}
+                </div>
+                <div className="enologo-actions">
+                  <span className={c.stato === "ANALIZZATO" ? "badge badge-ok" : "badge badge-warn"}>
+                    {c.stato}
+                  </span>
+                  {!solaLettura && c.stato === "RICHIESTO" && (
+                    <button
+                      className="btn-secondary"
+                      type="button"
+                      onClick={() => {
+                        setAnalisiDaAggiornare(null);
+                        setCampionamentoAttivo(c);
+                      }}
+                    >
+                      Inserisci analisi
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
+
+  
 }
 
 
