@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { listaAnalisi, listaCampionamenti } from "../api/analisi.js";
+import { listaAnalisi, listaCampionamenti, storicoAnalisi } from "../api/analisi.js";
 import { listaMasse } from "../api/masse.js";
 import AnalisiForm from "./AnalisiForm.jsx";
 import RichiestaCampionamentoForm from "./RichiestaCampionamentoForm.jsx";
@@ -12,6 +12,8 @@ export default function GestioneAnalisi({ solaLettura = false }) {
   const [errore, setErrore] = useState("");
   const [campionamentoAttivo, setCampionamentoAttivo] = useState(null);
   const [analisiDaAggiornare, setAnalisiDaAggiornare] = useState(null);
+  const [storicoId, setStoricoId] = useState(null);
+  const [storicoVersioni, setStoricoVersioni] = useState([]);
 
   const caricaDati = useCallback(async () => {
     setErrore("");
@@ -38,7 +40,23 @@ export default function GestioneAnalisi({ solaLettura = false }) {
   function handleAnalisiSalvata() {
     setCampionamentoAttivo(null);
     setAnalisiDaAggiornare(null);
+    setStoricoId(null);
     caricaDati();
+  }
+
+  async function handleToggleStorico(analisiId) {
+    if (storicoId === analisiId) {
+      setStoricoId(null);
+      setStoricoVersioni([]);
+      return;
+    }
+    setErrore("");
+    try {
+      setStoricoVersioni(await storicoAnalisi(analisiId));
+      setStoricoId(analisiId);
+    } catch (err) {
+      setErrore(err.message || "Impossibile caricare lo storico");
+    }
   }
 
   return (
@@ -125,6 +143,13 @@ export default function GestioneAnalisi({ solaLettura = false }) {
                 </div>
                 <div className="enologo-actions">
                   <span className="badge badge-ok">v{a.versione}</span>
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={() => handleToggleStorico(a.id)}
+                  >
+                    {storicoId === a.id ? "Chiudi storico" : "Storico"}
+                  </button>
                   {!solaLettura && !a.superata && (
                     <button
                       className="btn-secondary"
@@ -142,8 +167,25 @@ export default function GestioneAnalisi({ solaLettura = false }) {
             ))}
           </ul>
         )}
+        {storicoId && storicoVersioni.length > 0 && (
+          <div style={{ marginTop: "1rem" }}>
+            <h3 className="panel-title">Storico versioni ({storicoId})</h3>
+            <ul className="enologi-list">
+              {storicoVersioni.map((v) => (
+                <li key={v.id} className="enologo-row">
+                  <div className="muted-text">
+                    <strong>v{v.versione}</strong> ({v.id}) - Alcol {v.grado_alcolico}% | pH{" "}
+                    {v.ph} | Acidità vol. {v.acidita_volatile} g/L | SO2 tot. {v.so2_totale} mg/L
+                  </div>
+                  <span className="muted-text">
+                    {new Date(v.rilevata_il).toLocaleString("it-IT")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
     </div>
   );
 }
-
