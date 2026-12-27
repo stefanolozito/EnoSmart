@@ -5,6 +5,7 @@ from app.config import settings
 from app.db import verifica_connessione
 from app.routes_analisi import router as analisi_router
 from app.routes_auth import router as auth_router
+from app.routes_lavorazioni import router as lavorazioni_router
 from app.routes_masse import router as masse_router
 from app.routes_serbatoi import router as serbatoi_router
 from app.routes_soglie import router as soglie_router
@@ -26,6 +27,7 @@ app.include_router(masse_router)
 app.include_router(soglie_router)
 app.include_router(telemetria_router)
 app.include_router(analisi_router)
+app.include_router(lavorazioni_router)
 
 
 @app.get("/health")
