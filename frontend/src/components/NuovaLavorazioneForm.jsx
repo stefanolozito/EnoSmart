@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { registraLavorazione } from "../api/lavorazioni.js";
 
 const TIPI_LAVORAZIONE = [
   { valore: "TRAVASO", label: "Travaso" },
@@ -25,6 +26,37 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
 
   function aggiornaCampo(campo, valore) {
     setForm((prev) => ({ ...prev, [campo]: valore }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setErrore("");
+    const payload = {
+      tipo: form.tipo,
+      massa_id: form.massa_id,
+      note: form.note.trim() || null,
+    };
+
+    if (form.tipo === "TRAVASO") {
+      payload.serbatoio_destinazione = form.serbatoio_destinazione;
+      payload.volume_litri = Number(form.volume_litri);
+    }
+    if (form.tipo === "PRODOTTO_ENOLOGICO") {
+      payload.prodotto_enologico = form.prodotto_enologico.trim();
+      payload.dosaggio = form.dosaggio.trim();
+    }
+
+    setCaricamento(true);
+    try {
+      const nuova = await registraLavorazione(payload);
+      setForm(STATO_INIZIALE);
+      setAperto(false);
+      onCreata?.(nuova);
+    } catch (err) {
+      setErrore(err.message || "Impossibile registrare la lavorazione");
+    } finally {
+      setCaricamento(false);
+    }
   }
 
   return (
