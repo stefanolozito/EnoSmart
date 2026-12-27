@@ -94,3 +94,41 @@ def ricostruisci_lavorazioni(cur: psycopg.Cursor) -> list[dict[str, Any]]:
 
     return lavorazioni
 
+
+def _prepara_eventi_travaso(
+    cur: psycopg.Cursor,
+    massa: dict[str, Any],
+    payload: dict[str, Any],
+    dati: RegistraLavorazioneRequest,
+    utente_id: int,
+) -> list[dict[str, Any]]:
+    orig = massa["serbatoio_codice"]
+    dest = (dati.serbatoio_destinazione or "").strip().upper()
+    if dest == orig:
+        raise HTTPException(status_code=400, detail="Destinazione uguale al serbatoio di origine")
+
+    serbatoio_dest = ricostruisci_serbatoi(cur).get(dest)
+    if not serbatoio_dest or serbatoio_dest["stato"] == "RIMOSSO":
+        raise HTTPException(status_code=404, detail="Serbatoio di destinazione non trovato")
+    if serbatoio_dest["stato"] != "LIBERO":
+        raise HTTPException(status_code=409, detail="Serbatoio di destinazione gia occupato")
+
+    volume = dati.volume_litri if dati.volume_litri is not None else massa["volume_litri"]
+    if volume > serbatoio_dest["capacita_litri"]:
+        raise HTTPException(status_code=400, detail="Volume superiore alla capacita di destinazione")
+
+    payload["serbatoio_destinazione"] = dest
+    payload["volume_litri"] = volume
+    dati_trasf: dict[str, Any] = {"serbatoio_destinazione": dest, "volume_litri": volume}
+    if dati.nuovo_stato_massa:
+        dati_trasf["stato"] = dati.nuovo_stato_massa
+
+    eventi = [
+        {"tipo_evento": "LAVORAZIONE_REGISTRATA", "entita_tipo": "MASSA", "entita_id": massa["id"], "dati": payload, "utente_id": utente_id},
+        {"tipo_evento": "MASSA_TRASFERITA", "entita_tipo": "MASSA", "entita_id": massa["id"], "dati": dati_trasf, "utente_id": utente_id},
+        {"tipo_evento": "SERBATOIO_OCCUPATO", "entita_tipo": "SERBATOIO", "entita_id": dest, "dati": {"massa_id": massa["id"], "volume_litri": volume}, "utente_id": utente_id},
+    ]
+    if orig:
+        eventi.insert(2, {"tipo_evento": "SERBATOIO_LIBERATO", "entita_tipo": "SERBATOIO", "entita_id": orig, "dati": {"massa_id": massa["id"]}, "utente_id": utente_id})
+    return eventi
+
