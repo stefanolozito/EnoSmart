@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { listaLavorazioni } from "../api/lavorazioni.js";
 import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi } from "../api/serbatoi.js";
 import { getAllarmiAttivi, getTelemetriaRealtime } from "../api/telemetria.js";
@@ -40,6 +41,7 @@ export default function Dashboard({ onNaviga }) {
   const [masse, setMasse] = useState([]);
   const [telemetria, setTelemetria] = useState([]);
   const [allarmi, setAllarmi] = useState([]);
+  const [lavorazioni, setLavorazioni] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
 
   useEffect(() => {
@@ -49,16 +51,18 @@ export default function Dashboard({ onNaviga }) {
 
   useEffect(() => {
     async function caricaDashboard() {
-      const [resSerb, resMasse, resTel, resAllarmi] = await Promise.allSettled([
+      const [resSerb, resMasse, resTel, resAllarmi, resLav] = await Promise.allSettled([
         listaSerbatoi(),
         listaMasse(),
         getTelemetriaRealtime(),
         getAllarmiAttivi(),
+        listaLavorazioni(),
       ]);
       if (resSerb.status === "fulfilled") setSerbatoi(resSerb.value);
       if (resMasse.status === "fulfilled") setMasse(resMasse.value);
       if (resTel.status === "fulfilled") setTelemetria(resTel.value);
       if (resAllarmi.status === "fulfilled") setAllarmi(resAllarmi.value);
+      if (resLav.status === "fulfilled") setLavorazioni(resLav.value);
       setCaricamento(false);
     }
 
@@ -198,15 +202,39 @@ export default function Dashboard({ onNaviga }) {
           )}
         </section>
 
-        <section className="panel-card dash-card">
+        <section
+          className="panel-card dash-card dash-card-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => onNaviga?.("lavorazioni")}
+          onKeyDown={(e) => gestisciTastiera(e, "lavorazioni")}
+        >
           <div className="panel-header">
-            <h3 className="panel-title">Ultime Lavorazioni</h3>
-            <span className="muted-text">In preparazione</span>
+            <h3 className="panel-title">Ultime Lavorazioni ({lavorazioni.length})</h3>
+            <span className="muted-text">Apri sezione</span>
           </div>
-          <p className="muted-text">
-            Nessuna lavorazione registrata. Appena sara attiva la sezione
-            Lavorazioni potrai aprirla direttamente da questa scheda.
-          </p>
+          {lavorazioni.length === 0 ? (
+            <p className="muted-text">Nessuna lavorazione registrata.</p>
+          ) : (
+            <ul className="dash-list">
+              {lavorazioni.slice(0, 5).map((lav) => (
+                <li key={lav.id} className="dash-list-row">
+                  <div>
+                    <strong>{lav.massa_id}</strong>
+                    {lav.tipo === "TRAVASO" && lav.serbatoio_destinazione && (
+                      <span className="muted-text">
+                        {" "}({lav.serbatoio_sorgente || "N/D"} {"->"} {lav.serbatoio_destinazione})
+                      </span>
+                    )}
+                    {lav.tipo === "PRODOTTO_ENOLOGICO" && lav.prodotto_enologico && (
+                      <span className="muted-text"> - {lav.prodotto_enologico}</span>
+                    )}
+                  </div>
+                  <span className="badge badge-ok">{lav.tipo}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>
