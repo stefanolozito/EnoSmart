@@ -5,6 +5,7 @@ const SEZIONI_MANAGER = [
   { id: "masse", label: "Gestione Masse" },
   { id: "fermentazione", label: "Controllo Fermentazione" },
   { id: "analisi", label: "Analisi" },
+  { id: "lavorazioni", label: "Lavorazioni" },
 ];
 
 const SEZIONI_ENOLOGO = [
@@ -12,6 +13,7 @@ const SEZIONI_ENOLOGO = [
   { id: "masse", label: "Masse" },
   { id: "fermentazione", label: "Controllo Fermentazione" },
   { id: "analisi", label: "Analisi" },
+  { id: "lavorazioni", label: "Lavorazioni" },
 ];
 
 export default function MenuNavigazione({ ruolo, sezioneAttiva, onSeleziona }) {
