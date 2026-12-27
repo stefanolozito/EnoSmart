@@ -133,6 +133,62 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
               </div>
             </div>
           )}
+
+          {form.tipo === "PRODOTTO_ENOLOGICO" && (
+            <div className="form-grid">
+              <div className="form-field">
+                <label htmlFor="lav-prodotto">Prodotto enologico</label>
+                <input
+                  id="lav-prodotto"
+                  type="text"
+                  maxLength={100}
+                  value={form.prodotto_enologico}
+                  onChange={(e) => aggiornaCampo("prodotto_enologico", e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="lav-dosaggio">Dosaggio</label>
+                <input
+                  id="lav-dosaggio"
+                  type="text"
+                  maxLength={64}
+                  placeholder="Es. 5 g/hL"
+                  value={form.dosaggio}
+                  onChange={(e) => aggiornaCampo("dosaggio", e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="form-field">
+            <label htmlFor="lav-note">
+              {form.tipo === "GENERICA" ? "Descrizione lavorazione" : "Note (opzionale)"}
+            </label>
+            <input
+              id="lav-note"
+              type="text"
+              maxLength={255}
+              value={form.note}
+              onChange={(e) => aggiornaCampo("note", e.target.value)}
+              required={form.tipo === "GENERICA"}
+            />
+          </div>
+
+          {errore && <p className="form-error" role="alert">{errore}</p>}
+
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={
+              caricamento ||
+              masse.length === 0 ||
+              (form.tipo === "TRAVASO" && serbatoiLiberi.length === 0)
+            }
+          >
+            {caricamento ? "Registrazione in corso..." : "Registra lavorazione"}
+          </button>
         </form>
       )}
     </section>
