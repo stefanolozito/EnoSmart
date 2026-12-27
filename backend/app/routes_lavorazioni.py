@@ -178,5 +178,22 @@ def registra_lavorazione(
     return {"id": lav_id, "massa_id": massa_id, "eseguita_il": evento_lav["avvenuto_il"], "utente_id": manager["id"], **payload}
 
 
+@router.get("", response_model=list[LavorazioneResponse])
+def lista_lavorazioni(
+    massa_id: str | None = None,
+    tipo: TipoLavorazione | None = None,
+    limite: int = Query(default=100, ge=1, le=500),
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        lavorazioni = ricostruisci_lavorazioni(cur)
 
+    if massa_id:
+        massa_norm = massa_id.strip().upper()
+        lavorazioni = [l for l in lavorazioni if l["massa_id"] == massa_norm]
+    if tipo:
+        lavorazioni = [l for l in lavorazioni if l["tipo"] == tipo]
 
+    lavorazioni.sort(key=lambda l: l["eseguita_il"], reverse=True)
+    return lavorazioni[:limite]
