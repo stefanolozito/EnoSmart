@@ -63,3 +63,34 @@ class LavorazioneResponse(BaseModel):
     eseguita_il: datetime
     utente_id: int | None = None
 
+
+def ricostruisci_lavorazioni(cur: psycopg.Cursor) -> list[dict[str, Any]]:
+    eventi = leggi_eventi_per_tipo(cur, TIPI_EVENTO_LAVORAZIONE, entita_tipo="MASSA")
+    lavorazioni: list[dict[str, Any]] = []
+
+    for ev in eventi:
+        dati = ev["dati"]
+        lavorazioni.append(
+            {
+                "id": dati.get("lavorazione_id") or f"LAV-{ev['id']}",
+                "massa_id": ev["entita_id"],
+                "tipo": dati["tipo"],
+                "serbatoio_origine": dati.get("serbatoio_origine"),
+                "serbatoio_destinazione": dati.get("serbatoio_destinazione"),
+                "volume_litri": (
+                    float(dati["volume_litri"]) if dati.get("volume_litri") is not None else None
+                ),
+                "prodotto": dati.get("prodotto"),
+                "quantita": (
+                    float(dati["quantita"]) if dati.get("quantita") is not None else None
+                ),
+                "unita_misura": dati.get("unita_misura"),
+                "descrizione": dati.get("descrizione"),
+                "note": dati.get("note"),
+                "eseguita_il": ev["avvenuto_il"],
+                "utente_id": ev["utente_id"],
+            }
+        )
+
+    return lavorazioni
+
