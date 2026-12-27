@@ -34,3 +34,32 @@ class RegistraLavorazioneRequest(BaseModel):
     descrizione: str | None = Field(default=None, max_length=255)
     note: str | None = Field(default=None, max_length=255)
 
+    @model_validator(mode="after")
+    def verifica_campi_per_tipo(self):
+        if self.tipo == "TRAVASO" and not (self.serbatoio_destinazione or "").strip():
+            raise ValueError("serbatoio_destinazione obbligatorio per un travaso")
+        if self.tipo == "AGGIUNTA_PRODOTTO":
+            if not (self.prodotto or "").strip():
+                raise ValueError("prodotto obbligatorio per un'aggiunta enologica")
+            if self.quantita is None or not (self.unita_misura or "").strip():
+                raise ValueError("quantita e unita_misura obbligatorie per un'aggiunta")
+        if self.tipo == "GENERICA" and not (self.descrizione or "").strip():
+            raise ValueError("descrizione obbligatoria per una lavorazione generica")
+        return self
+
+
+class LavorazioneResponse(BaseModel):
+    id: str
+    massa_id: str
+    tipo: str
+    serbatoio_origine: str | None = None
+    serbatoio_destinazione: str | None = None
+    volume_litri: float | None = None
+    prodotto: str | None = None
+    quantita: float | None = None
+    unita_misura: str | None = None
+    descrizione: str | None = None
+    note: str | None = None
+    eseguita_il: datetime
+    utente_id: int | None = None
+
