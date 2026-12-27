@@ -67,6 +67,74 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
           {aperto ? "Chiudi" : "Apri modulo"}
         </button>
       </div>
+
+      {aperto && (
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="lav-tipo">Tipo lavorazione</label>
+              <select
+                id="lav-tipo"
+                value={form.tipo}
+                onChange={(e) => aggiornaCampo("tipo", e.target.value)}
+              >
+                {TIPI_LAVORAZIONE.map((t) => (
+                  <option key={t.valore} value={t.valore}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="lav-massa">Massa attiva</label>
+              <select
+                id="lav-massa"
+                value={form.massa_id}
+                onChange={(e) => aggiornaCampo("massa_id", e.target.value)}
+                required
+              >
+                <option value="">Seleziona una massa</option>
+                {masse.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {form.tipo === "TRAVASO" && (
+            <div className="form-grid">
+              <div className="form-field">
+                <label htmlFor="lav-dest">Serbatoio destinazione</label>
+                <select
+                  id="lav-dest"
+                  value={form.serbatoio_destinazione}
+                  onChange={(e) => aggiornaCampo("serbatoio_destinazione", e.target.value)}
+                  required
+                >
+                  <option value="">Seleziona serbatoio libero</option>
+                  {serbatoiLiberi.map((s) => (
+                    <option key={s.codice} value={s.codice}>
+                      {s.codice} - {s.nome} ({s.capacita_litri} L)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor="lav-vol">Volume travaso (litri)</label>
+                <input
+                  id="lav-vol"
+                  type="number"
+                  min={0.1}
+                  step="any"
+                  value={form.volume_litri}
+                  onChange={(e) => aggiornaCampo("volume_litri", e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+          )}
+        </form>
+      )}
     </section>
   );
 }
