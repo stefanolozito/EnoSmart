@@ -132,3 +132,51 @@ def _prepara_eventi_travaso(
         eventi.insert(2, {"tipo_evento": "SERBATOIO_LIBERATO", "entita_tipo": "SERBATOIO", "entita_id": orig, "dati": {"massa_id": massa["id"]}, "utente_id": utente_id})
     return eventi
 
+
+@router.post("", response_model=LavorazioneResponse, status_code=201)
+def registra_lavorazione(
+    dati: RegistraLavorazioneRequest,
+    manager: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    massa_id = dati.massa_id.strip().upper()
+    lav_id = f"LAV-{uuid4().hex[:8].upper()}"
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            massa = ricostruisci_masse(cur).get(massa_id)
+            if not massa:
+                raise HTTPException(status_code=404, detail="Massa non trovata")
+            if massa["stato"] == "CHIUSA":
+                raise HTTPException(status_code=409, detail="Impossibile lavorare una massa chiusa")
+
+            payload: dict[str, Any] = {
+                "lavorazione_id": lav_id,
+                "tipo": dati.tipo,
+                "serbatoio_origine": massa["serbatoio_codice"],
+                "serbatoio_destinazione": None,
+                "volume_litri": dati.volume_litri,
+                "prodotto": dati.prodotto.strip() if dati.prodotto else None,
+                "quantita": dati.quantita,
+                "unita_misura": dati.unita_misura.strip() if dati.unita_misura else None,
+                "descrizione": dati.descrizione.strip() if dati.descrizione else None,
+                "note": dati.note.strip() if dati.note else None,
+            }
+            if dati.tipo == "TRAVASO":
+                eventi = _prepara_eventi_travaso(cur, massa, payload, dati, manager["id"])
+                evento_lav = inserisci_eventi_atomici(conn, eventi)[0]
+            else:
+                evento_lav = inserisci_evento(
+                    cur,
+                    tipo_evento="LAVORAZIONE_REGISTRATA",
+                    entita_tipo="MASSA",
+                    entita_id=massa_id,
+                    dati=payload,
+                    utente_id=manager["id"],
+                )
+
+    return {"id": lav_id, "massa_id": massa_id, "eseguita_il": evento_lav["avvenuto_il"], "utente_id": manager["id"], **payload}
+
+
+
+
