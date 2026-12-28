@@ -1,0 +1,150 @@
+import { useEffect, useState } from "react";
+import { getTracciabilitaMassa, listaLottiTracciabili } from "../api/tracciabilita.js";
+import TimelineTracciabilita from "./TimelineTracciabilita.jsx";
+
+export default function GestioneTracciabilita() {
+  const [lotti, setLotti] = useState([]);
+  const [codiceSelezionato, setCodiceSelezionato] = useState("");
+  const [scheda, setScheda] = useState(null);
+  const [caricamento, setCaricamento] = useState(false);
+  const [errore, setErrore] = useState("");
+
+  useEffect(() => {
+    listaLottiTracciabili()
+      .then((dati) => setLotti(dati))
+      .catch(() => setErrore("Impossibile caricare l'elenco dei lotti"));
+  }, []);
+
+  async function cercaTracciabilita(codice) {
+    if (!codice) return;
+    setCodiceSelezionato(codice);
+    setErrore("");
+    setCaricamento(true);
+    try {
+      const dati = await getTracciabilitaMassa(codice);
+      setScheda(dati);
+    } catch (err) {
+      setScheda(null);
+      setErrore(err.message || "Impossibile recuperare la tracciabilita del lotto");
+    } finally {
+      setCaricamento(false);
+    }
+  }
+
+  return (
+    <div className="manager-stack">
+      <section className="panel-card">
+        <div className="panel-header">
+          <h2 className="panel-title">Tracciabilita del vino</h2>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="tracc-lotto">Seleziona lotto (attivo o chiuso)</label>
+          <select
+            id="tracc-lotto"
+            value={codiceSelezionato}
+            onChange={(e) => cercaTracciabilita(e.target.value)}
+          >
+            <option value="">Seleziona una massa o prodotto finito</option>
+            {lotti.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.codice_lotto} - {m.vitigno} ({m.annata}) [{m.stato}]
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {errore && <p className="form-error" role="alert">{errore}</p>}
+        {caricamento && <p className="muted-text">Caricamento storia del lotto...</p>}
+      </section>
+
+      {scheda && (
+        <>
+          <section className="panel-card">
+            <div className="panel-header">
+              <h2 className="panel-title">
+                Lotto {scheda.massa?.codice_lotto || codiceSelezionato}
+              </h2>
+              <span className="badge badge-ok">{scheda.massa?.stato || "TRACCIATO"}</span>
+            </div>
+
+            {scheda.massa && (
+              <p className="muted-text">
+                {scheda.massa.tipo} - {scheda.massa.vitigno} ({scheda.massa.annata}) |{" "}
+                {scheda.massa.volume_litri} L
+                {scheda.massa.serbatoio_codice
+                  ? ` | Serbatoio ${scheda.massa.serbatoio_codice}`
+                  : ""}
+              </p>
+            )}
+
+            <p className="muted-text">
+              Campionamenti: {scheda.campionamenti?.length || 0} | Analisi:{" "}
+              {scheda.analisi?.length || 0} | Lavorazioni: {scheda.lavorazioni?.length || 0} |
+              Esiti: {scheda.esiti?.length || 0}
+            </p>
+
+            {scheda.esiti?.length > 0 && (
+              <p className="muted-text">
+                Esiti registrati:{" "}
+                {scheda.esiti
+                  .map((e) =>
+                    [e.tipo, e.lotto_confezionamento, e.acquirente, e.motivo]
+                      .filter(Boolean)
+                      .join(" - ")
+                  )
+                  .join(" ; ")}
+              </p>
+            )}
+
+            {scheda.masse_origine?.length > 0 && (
+              <div className="enologo-actions">
+                <span className="muted-text">Masse di origine (blend):</span>
+                {scheda.masse_origine.map((orig) => {
+                  const codice = typeof orig === "string" ? orig : orig.codice_lotto || orig.id;
+                  return (
+                    <button
+                      key={codice}
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => cercaTracciabilita(codice)}
+                    >
+                      {codice}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {scheda.riepilogo_telemetria && (
+            <section className="panel-card">
+              <div className="panel-header">
+                <h2 className="panel-title">Riepilogo telemetria</h2>
+                <span
+                  className={
+                    scheda.riepilogo_telemetria.allarmi_fuori_soglia > 0
+                      ? "badge badge-off"
+                      : "badge badge-ok"
+                  }
+                >
+                  Allarmi: {scheda.riepilogo_telemetria.allarmi_fuori_soglia || 0}
+                </span>
+              </div>
+              <p className="muted-text">
+                Letture: {scheda.riepilogo_telemetria.totale_letture || 0} | Temperatura:{" "}
+                {scheda.riepilogo_telemetria.temp_min ?? "N/D"} /{" "}
+                {scheda.riepilogo_telemetria.temp_max ?? "N/D"} °C (media{" "}
+                {scheda.riepilogo_telemetria.temp_media ?? "N/D"} °C) | Densita:{" "}
+                {scheda.riepilogo_telemetria.densita_min ?? "N/D"} /{" "}
+                {scheda.riepilogo_telemetria.densita_max ?? "N/D"}
+              </p>
+            </section>
+          )}
+
+          <TimelineTracciabilita eventi={scheda.timeline || []} />
+        </>
+      )}
+    </div>
+  );
+}

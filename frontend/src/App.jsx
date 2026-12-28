@@ -11,6 +11,7 @@ import GestioneLavorazioni from "./components/GestioneLavorazioni.jsx";
 import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
 import GestioneSoglie from "./components/GestioneSoglie.jsx";
+import GestioneTracciabilita from "./components/GestioneTracciabilita.jsx";
 import LoginForm from "./components/LoginForm.jsx";
 import MenuAreaPersonale from "./components/MenuAreaPersonale.jsx";
 import MenuNavigazione from "./components/MenuNavigazione.jsx";
@@ -153,6 +154,7 @@ export default function App() {
             {sezione === "esiti" && (
               <GestioneEsiti solaLettura={utente.ruolo !== "MANAGER"} />
             )}
+            {sezione === "tracciabilita" && <GestioneTracciabilita />}
             {sezione === "enologi" && utente.ruolo === "MANAGER" && (
               <GestioneEnologi />
             )}
