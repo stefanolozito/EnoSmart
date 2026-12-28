@@ -1,13 +1,16 @@
 from datetime import datetime
 from typing import Any, Literal
+from uuid import uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
-from app.auth import get_utente_corrente
-from app.db import get_db, leggi_eventi_per_tipo
+from app.auth import get_utente_corrente, richiedi_ruolo
+from app.db import get_db, inserisci_eventi_atomici, leggi_eventi_per_tipo
 from app.routes_analisi import ricostruisci_analisi
+from app.routes_masse import ricostruisci_masse
+from app.routes_serbatoi import ricostruisci_serbatoi
 
 router = APIRouter(prefix="/esiti", tags=["esiti"])
 
@@ -167,3 +170,70 @@ def lista_esiti(
 
     esiti.sort(key=lambda e: e["registrato_il"], reverse=True)
     return esiti[:limite]
+
+
+def _prepara_esito_singola_massa(
+    cur: psycopg.Cursor,
+    esito_id: str,
+    dati: RegistraEsitoRequest,
+    utente_id: int,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    massa_id = (dati.massa_id or "").strip().upper()
+    massa = ricostruisci_masse(cur).get(massa_id)
+    if not massa:
+        raise HTTPException(status_code=404, detail="Massa non trovata")
+    if massa["stato"] == "CHIUSA":
+        raise HTTPException(status_code=409, detail="Massa gia chiusa")
+
+    verifica = verifica_limiti_chimici(ricostruisci_analisi(cur), massa_id)
+    if dati.tipo != "DISTRUZIONE" and not verifica["conforme"]:
+        raise HTTPException(status_code=422, detail="; ".join(verifica["violazioni"]))
+
+    payload: dict[str, Any] = {
+        "tipo": dati.tipo,
+        "masse_coinvolte": [massa_id],
+        "nuova_massa_id": None,
+        "serbatoio_destinazione": None,
+        "volume_totale_litri": massa["volume_litri"],
+        "lotto_confezionamento": dati.lotto_confezionamento.strip() if dati.lotto_confezionamento else None,
+        "acquirente": dati.acquirente.strip() if dati.acquirente else None,
+        "motivo": dati.motivo.strip() if dati.motivo else None,
+        "note": dati.note.strip() if dati.note else None,
+        "verifica_chimica": verifica,
+    }
+    eventi = [
+        {"tipo_evento": "ESITO_REGISTRATO", "entita_tipo": "ESITO", "entita_id": esito_id, "dati": payload, "utente_id": utente_id},
+        {"tipo_evento": "MASSA_CHIUSA", "entita_tipo": "MASSA", "entita_id": massa_id, "dati": {"esito_id": esito_id, "tipo_esito": dati.tipo}, "utente_id": utente_id},
+    ]
+    if massa["serbatoio_codice"]:
+        eventi.append({
+            "tipo_evento": "SERBATOIO_LIBERATO",
+            "entita_tipo": "SERBATOIO",
+            "entita_id": massa["serbatoio_codice"],
+            "dati": {"massa_id": massa_id, "esito_id": esito_id},
+            "utente_id": utente_id,
+        })
+    return payload, eventi
+
+
+@router.post("", response_model=EsitoResponse, status_code=201)
+def registra_esito(
+    dati: RegistraEsitoRequest,
+    manager: dict = Depends(richiedi_ruolo("MANAGER")),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    if dati.tipo == "BLEND":
+        raise HTTPException(status_code=501, detail="Gestione blend non ancora attiva")
+
+    esito_id = f"ESI-{uuid4().hex[:8].upper()}"
+    with conn.transaction():
+        with conn.cursor() as cur:
+            payload, eventi = _prepara_esito_singola_massa(cur, esito_id, dati, manager["id"])
+        evento_esito = inserisci_eventi_atomici(conn, eventi)[0]
+
+    return {
+        "id": esito_id,
+        "registrato_il": evento_esito["avvenuto_il"],
+        "utente_id": manager["id"],
+        **payload,
+    }
