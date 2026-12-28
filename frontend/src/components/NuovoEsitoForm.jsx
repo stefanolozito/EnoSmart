@@ -104,52 +104,109 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
               <label htmlFor="esito-tipo">Tipo esito</label>
               <select
                 id="esito-tipo"
-                value={form.tipo_esito}
-                onChange={(e) => aggiornaCampo("tipo_esito", e.target.value)}
+                value={form.tipo}
+                onChange={(e) => aggiornaCampo("tipo", e.target.value)}
               >
                 {TIPI_ESITO.map((t) => (
                   <option key={t.valore} value={t.valore}>{t.label}</option>
                 ))}
               </select>
             </div>
-            <div className="form-field">
-              <label htmlFor="esito-massa">Massa attiva</label>
-              <select
-                id="esito-massa"
-                value={form.massa_id}
-                onChange={(e) => aggiornaCampo("massa_id", e.target.value)}
-                required
-              >
-                <option value="">Seleziona una massa</option>
-                {masse.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {form.tipo !== "BLEND" && (
+              <div className="form-field">
+                <label htmlFor="esito-massa">Massa attiva</label>
+                <select
+                  id="esito-massa"
+                  value={form.massa_id}
+                  onChange={(e) => aggiornaCampo("massa_id", e.target.value)}
+                  required
+                >
+                  <option value="">Seleziona una massa</option>
+                  {masse.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
-          {form.tipo_esito === "BLEND" && (
-            <div className="form-field">
-              <label htmlFor="esito-dest">Massa di destinazione (Blend)</label>
-              <select
-                id="esito-dest"
-                value={form.massa_destinazione_id}
-                onChange={(e) => aggiornaCampo("massa_destinazione_id", e.target.value)}
-                required
-              >
-                <option value="">Seleziona massa destinazione</option>
-                {masseDestinazione.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
-                  </option>
-                ))}
-              </select>
-            </div>
+          {form.tipo === "BLEND" && (
+            <>
+              <div className="form-field">
+                <label>Masse di origine (seleziona almeno 2)</label>
+                <div className="enologo-actions" style={{ flexWrap: "wrap" }}>
+                  {masse.map((m) => (
+                    <label key={m.id} className="checkbox-inline">
+                      <input
+                        type="checkbox"
+                        checked={form.masse_origine_ids.includes(m.id)}
+                        onChange={() => toggleMassaBlend(m.id)}
+                      />
+                      {m.codice_lotto} ({m.volume_litri} L)
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label htmlFor="esito-nuovo-lotto">Nuovo codice lotto</label>
+                  <input
+                    id="esito-nuovo-lotto"
+                    type="text"
+                    maxLength={64}
+                    value={form.nuovo_codice_lotto}
+                    onChange={(e) => aggiornaCampo("nuovo_codice_lotto", e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="esito-dest-serb">Serbatoio destinazione</label>
+                  <select
+                    id="esito-dest-serb"
+                    value={form.serbatoio_destinazione}
+                    onChange={(e) => aggiornaCampo("serbatoio_destinazione", e.target.value)}
+                    required
+                  >
+                    <option value="">Seleziona serbatoio</option>
+                    {serbatoiBlend.map((s) => (
+                      <option key={s.codice} value={s.codice}>
+                        {s.codice} - {s.nome} ({s.capacita_litri} L)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="form-grid">
+                <div className="form-field">
+                  <label htmlFor="esito-vitigno">Vitigno blend</label>
+                  <input
+                    id="esito-vitigno"
+                    type="text"
+                    maxLength={100}
+                    value={form.vitigno}
+                    onChange={(e) => aggiornaCampo("vitigno", e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="esito-annata">Annata</label>
+                  <input
+                    id="esito-annata"
+                    type="number"
+                    min={1900}
+                    max={2100}
+                    value={form.annata}
+                    onChange={(e) => aggiornaCampo("annata", e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+            </>
           )}
 
-          {form.tipo_esito === "CONFEZIONAMENTO" && (
+          {form.tipo === "CONFEZIONAMENTO" && (
             <div className="form-field">
               <label htmlFor="esito-lotto">Lotto confezionamento (opzionale)</label>
               <input
@@ -163,7 +220,7 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
             </div>
           )}
 
-          {form.tipo_esito === "VENDITA_SFUSO" && (
+          {form.tipo === "VENDITA_SFUSO" && (
             <div className="form-field">
               <label htmlFor="esito-acquirente">Acquirente (opzionale)</label>
               <input
@@ -176,7 +233,7 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
             </div>
           )}
 
-          {form.tipo_esito === "DISTRUZIONE" && (
+          {form.tipo === "DISTRUZIONE" && (
             <div className="form-field">
               <label htmlFor="esito-motivo">Motivo distruzione</label>
               <input
@@ -208,8 +265,7 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
             type="submit"
             disabled={
               caricamento ||
-              masse.length === 0 ||
-              (form.tipo_esito === "BLEND" && masseDestinazione.length === 0)
+              (form.tipo === "BLEND" ? form.masse_origine_ids.length < 2 : masse.length === 0)
             }
           >
             {caricamento ? "Registrazione in corso..." : "Registra esito"}
