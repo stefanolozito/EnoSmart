@@ -55,6 +55,7 @@ def _mappa_operatori(cur: psycopg.Cursor) -> dict[int, str]:
     cur.execute("SELECT id, nome, cognome FROM utenti")
     return {r["id"]: f"{r['nome']} {r['cognome']}" for r in cur.fetchall()}
 
+
 def _leggi_eventi_massa(cur: psycopg.Cursor, massa_id: str) -> list[dict[str, Any]]:
     cur.execute(
         """
@@ -114,5 +115,63 @@ def _formatta_voce_timeline(
         "utente_id": utente_id,
         "operatore": operatori.get(utente_id) if utente_id is not None else None,
     }
+
+
+def _riepilogo_e_serie_telemetria(
+    cur: psycopg.Cursor,
+    massa_id: str,
+    includi_telemetria: bool,
+    limite: int,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    cur.execute(
+        """
+        SELECT COUNT(*) AS totale_letture,
+               COUNT(*) FILTER (WHERE fuori_soglia) AS allarmi_fuori_soglia,
+               MIN(temperatura) AS temp_min,
+               MAX(temperatura) AS temp_max,
+               ROUND(AVG(temperatura)::numeric, 2) AS temp_media,
+               MIN(densita) AS densita_min,
+               MAX(densita) AS densita_max,
+               MIN(rilevato_il) AS prima_lettura,
+               MAX(rilevato_il) AS ultima_lettura
+        FROM eventi_telemetria
+        WHERE massa_id = %s
+        """,
+        (massa_id,),
+    )
+    row = cur.fetchone()
+    riepilogo = {
+        "totale_letture": int(row["totale_letture"]),
+        "allarmi_fuori_soglia": int(row["allarmi_fuori_soglia"]),
+        "temp_min": float(row["temp_min"]) if row["temp_min"] is not None else None,
+        "temp_max": float(row["temp_max"]) if row["temp_max"] is not None else None,
+        "temp_media": float(row["temp_media"]) if row["temp_media"] is not None else None,
+        "densita_min": float(row["densita_min"]) if row["densita_min"] is not None else None,
+        "densita_max": float(row["densita_max"]) if row["densita_max"] is not None else None,
+        "prima_lettura": row["prima_lettura"],
+        "ultima_lettura": row["ultima_lettura"],
+    }
+
+    serie: list[dict[str, Any]] = []
+    if includi_telemetria and riepilogo["totale_letture"] > 0:
+        cur.execute(
+            """
+            SELECT id, serbatoio_id, massa_id, rilevato_il,
+                   temperatura::float, densita::float, fuori_soglia, dettaglio_allarme
+            FROM (
+                SELECT id, serbatoio_id, massa_id, rilevato_il,
+                       temperatura, densita, fuori_soglia, dettaglio_allarme
+                FROM eventi_telemetria
+                WHERE massa_id = %s
+                ORDER BY rilevato_il DESC, id DESC
+                LIMIT %s
+            ) ultime
+            ORDER BY rilevato_il ASC, id ASC
+            """,
+            (massa_id, limite),
+        )
+        serie = list(cur.fetchall())
+
+    return riepilogo, serie
 
 
