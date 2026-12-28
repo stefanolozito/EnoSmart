@@ -3,9 +3,15 @@ import { getToken, richiestaApi } from "./auth.js";
 export function listaEsiti(filtri = {}, token = getToken()) {
   const params = new URLSearchParams();
   if (filtri.massa_id) params.set("massa_id", filtri.massa_id);
-  if (filtri.tipo_esito) params.set("tipo_esito", filtri.tipo_esito);
+  if (filtri.tipo) params.set("tipo", filtri.tipo);
   const query = params.toString() ? `?${params}` : "";
   return richiestaApi(`/esiti${query}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function getLimitiChimici(token = getToken()) {
+  return richiestaApi("/esiti/limiti", {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
