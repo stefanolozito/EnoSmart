@@ -14,7 +14,6 @@ from app.routes_masse import MassaResponse, ricostruisci_masse
 
 router = APIRouter(prefix="/tracciabilita", tags=["tracciabilita"])
 
-
 class VoceTimeline(BaseModel):
     evento_id: int
     avvenuto_il: datetime
@@ -50,3 +49,35 @@ class TracciabilitaResponse(BaseModel):
     esiti: list[dict[str, Any]] = []
     riepilogo_telemetria: RiepilogoTelemetria
     telemetria: list[dict[str, Any]] = []
+
+
+def _mappa_operatori(cur: psycopg.Cursor) -> dict[int, str]:
+    cur.execute("SELECT id, nome, cognome FROM utenti")
+    return {r["id"]: f"{r['nome']} {r['cognome']}" for r in cur.fetchall()}
+
+def _leggi_eventi_massa(cur: psycopg.Cursor, massa_id: str) -> list[dict[str, Any]]:
+    cur.execute(
+        """
+        SELECT id, tipo_evento, entita_tipo, entita_id,
+               gruppo_operazione, utente_id, avvenuto_il, dati
+        FROM eventi_cantina
+        WHERE (entita_tipo = 'MASSA' AND entita_id = %s)
+           OR (entita_tipo IN ('CAMPIONAMENTO', 'ANALISI') AND dati->>'massa_id' = %s)
+           OR (
+               entita_tipo = 'SERBATOIO'
+               AND tipo_evento IN ('SOGLIE_CONFIGURATE', 'ALLARME_TELEMETRIA')
+               AND (dati->>'massa_id' = %s OR dati->>'massa_corrente_id' = %s)
+           )
+           OR (
+               entita_tipo = 'ESITO'
+               AND (
+                   dati->>'nuova_massa_id' = %s
+                   OR COALESCE(dati->'masse_coinvolte', '[]'::jsonb) @> to_jsonb(ARRAY[%s]::text[])
+               )
+           )
+        ORDER BY avvenuto_il ASC, id ASC
+        """,
+        (massa_id, massa_id, massa_id, massa_id, massa_id, massa_id),
+    )
+    return list(cur.fetchall())
+
