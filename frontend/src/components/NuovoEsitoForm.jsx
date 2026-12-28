@@ -125,11 +125,74 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
               </select>
             </div>
           )}
+
+          {form.tipo_esito === "CONFEZIONAMENTO" && (
+            <div className="form-field">
+              <label htmlFor="esito-lotto">Lotto confezionamento (opzionale)</label>
+              <input
+                id="esito-lotto"
+                type="text"
+                maxLength={64}
+                placeholder="Es. CONF-2026-01"
+                value={form.lotto_confezionamento}
+                onChange={(e) => aggiornaCampo("lotto_confezionamento", e.target.value)}
+              />
+            </div>
+          )}
+
+          {form.tipo_esito === "VENDITA_SFUSO" && (
+            <div className="form-field">
+              <label htmlFor="esito-acquirente">Acquirente (opzionale)</label>
+              <input
+                id="esito-acquirente"
+                type="text"
+                maxLength={120}
+                value={form.acquirente}
+                onChange={(e) => aggiornaCampo("acquirente", e.target.value)}
+              />
+            </div>
+          )}
+
+          {form.tipo_esito === "DISTRUZIONE" && (
+            <div className="form-field">
+              <label htmlFor="esito-motivo">Motivo distruzione</label>
+              <input
+                id="esito-motivo"
+                type="text"
+                maxLength={255}
+                value={form.motivo}
+                onChange={(e) => aggiornaCampo("motivo", e.target.value)}
+                required
+              />
+            </div>
+          )}
+
+          <div className="form-field">
+            <label htmlFor="esito-note">Note (opzionale)</label>
+            <input
+              id="esito-note"
+              type="text"
+              maxLength={255}
+              value={form.note}
+              onChange={(e) => aggiornaCampo("note", e.target.value)}
+            />
+          </div>
+
+          {errore && <p className="form-error" role="alert">{errore}</p>}
+
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={
+              caricamento ||
+              masse.length === 0 ||
+              (form.tipo_esito === "BLEND" && masseDestinazione.length === 0)
+            }
+          >
+            {caricamento ? "Registrazione in corso..." : "Registra esito"}
+          </button>
         </form>
       )}
-      
     </section>
   );
 }
-
-
