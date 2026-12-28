@@ -28,6 +28,42 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
     setForm((prev) => ({ ...prev, [campo]: valore }));
   }
 
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setErrore("");
+    const payload = {
+      tipo_esito: form.tipo_esito,
+      massa_id: form.massa_id,
+      note: form.note.trim() || null,
+    };
+
+    if (form.tipo_esito === "BLEND") {
+      payload.massa_destinazione_id = form.massa_destinazione_id;
+    }
+    if (form.tipo_esito === "CONFEZIONAMENTO" && form.lotto_confezionamento.trim()) {
+      payload.lotto_confezionamento = form.lotto_confezionamento.trim();
+    }
+    if (form.tipo_esito === "VENDITA_SFUSO" && form.acquirente.trim()) {
+      payload.acquirente = form.acquirente.trim();
+    }
+    if (form.tipo_esito === "DISTRUZIONE") {
+      payload.motivo = form.motivo.trim();
+    }
+
+    setCaricamento(true);
+    try {
+      const nuovo = await registraEsito(payload);
+      setForm(STATO_INIZIALE);
+      setAperto(false);
+      onCreato?.(nuovo);
+    } catch (err) {
+      setErrore(err.message || "Impossibile registrare l'esito");
+    } finally {
+      setCaricamento(false);
+    }
+  }
+
+
   return (
     <section className="panel-card">
       <div className="panel-header" style={aperto ? undefined : { marginBottom: 0 }}>
@@ -39,3 +75,5 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
     </section>
   );
 }
+
+
