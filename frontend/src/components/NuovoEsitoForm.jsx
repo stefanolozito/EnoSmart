@@ -63,6 +63,7 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
     }
   }
 
+  const masseDestinazione = masse.filter((m) => m.id !== form.massa_id);
 
   return (
     <section className="panel-card">
@@ -72,6 +73,61 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
           {aperto ? "Chiudi" : "Apri modulo"}
         </button>
       </div>
+
+      {aperto && (
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label htmlFor="esito-tipo">Tipo esito</label>
+              <select
+                id="esito-tipo"
+                value={form.tipo_esito}
+                onChange={(e) => aggiornaCampo("tipo_esito", e.target.value)}
+              >
+                {TIPI_ESITO.map((t) => (
+                  <option key={t.valore} value={t.valore}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="esito-massa">Massa attiva</label>
+              <select
+                id="esito-massa"
+                value={form.massa_id}
+                onChange={(e) => aggiornaCampo("massa_id", e.target.value)}
+                required
+              >
+                <option value="">Seleziona una massa</option>
+                {masse.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {form.tipo_esito === "BLEND" && (
+            <div className="form-field">
+              <label htmlFor="esito-dest">Massa di destinazione (Blend)</label>
+              <select
+                id="esito-dest"
+                value={form.massa_destinazione_id}
+                onChange={(e) => aggiornaCampo("massa_destinazione_id", e.target.value)}
+                required
+              >
+                <option value="">Seleziona massa destinazione</option>
+                {masseDestinazione.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </form>
+      )}
+      
     </section>
   );
 }
