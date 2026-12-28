@@ -81,3 +81,38 @@ def _leggi_eventi_massa(cur: psycopg.Cursor, massa_id: str) -> list[dict[str, An
     )
     return list(cur.fetchall())
 
+
+def _formatta_voce_timeline(
+    ev: dict[str, Any],
+    operatori: dict[int, str],
+) -> dict[str, Any]:
+    tipo = ev["tipo_evento"]
+    dati = ev["dati"] or {}
+    mappa = {
+        "MASSA_REGISTRATA": ("MASSA", f"Registrazione massa {ev['entita_id']} ({dati.get('tipo', '')})"),
+        "MASSA_TRASFERITA": ("MASSA", f"Trasferimento su serbatoio {dati.get('serbatoio_destinazione', '')}"),
+        "MASSA_CHIUSA": ("MASSA", f"Chiusura massa ({dati.get('tipo_esito', '')})"),
+        "CAMPIONAMENTO_RICHIESTO": ("CAMPIONAMENTO", f"Richiesta campionamento {ev['entita_id']}"),
+        "ANALISI_INSERITA": ("ANALISI", f"Analisi inserita {ev['entita_id']} (v{dati.get('versione', 1)})"),
+        "ANALISI_AGGIORNATA": ("ANALISI", f"Analisi aggiornata {ev['entita_id']} (v{dati.get('versione', 1)})"),
+        "LAVORAZIONE_REGISTRATA": ("LAVORAZIONE", f"Lavorazione: {dati.get('tipo', '')}"),
+        "ESITO_REGISTRATO": ("ESITO", f"Esito finale: {dati.get('tipo', '')}"),
+        "SOGLIE_CONFIGURATE": ("SOGLIE", f"Soglie configurate su {ev['entita_id']}"),
+        "ALLARME_TELEMETRIA": ("ALLARME", f"Allarme telemetria su {ev['entita_id']}"),
+    }
+    categoria, titolo = mappa.get(tipo, (ev["entita_tipo"], tipo))
+    utente_id = ev["utente_id"]
+    return {
+        "evento_id": ev["id"],
+        "avvenuto_il": ev["avvenuto_il"],
+        "categoria": categoria,
+        "tipo_evento": tipo,
+        "entita_tipo": ev["entita_tipo"],
+        "entita_id": ev["entita_id"],
+        "titolo": titolo,
+        "dettagli": dati,
+        "utente_id": utente_id,
+        "operatore": operatori.get(utente_id) if utente_id is not None else None,
+    }
+
+
