@@ -11,6 +11,7 @@ from app.routes_masse import router as masse_router
 from app.routes_serbatoi import router as serbatoi_router
 from app.routes_soglie import router as soglie_router
 from app.routes_telemetria import router as telemetria_router
+from app.routes_tracciabilita import router as tracciabilita_router
 
 app = FastAPI(title="EnoSmart API", version="0.1.0")
 
@@ -30,6 +31,7 @@ app.include_router(telemetria_router)
 app.include_router(analisi_router)
 app.include_router(lavorazioni_router)
 app.include_router(esiti_router)
+app.include_router(tracciabilita_router)
 
 
 @app.get("/health")
@@ -41,4 +43,4 @@ def health_check():
             status_code=503,
             detail=f"Database non raggiungibile: {exc}",
         )
-
+        
