@@ -175,3 +175,67 @@ def _riepilogo_e_serie_telemetria(
     return riepilogo, serie
 
 
+
+@router.get("", response_model=list[MassaResponse])
+def lista_masse_tracciabili(
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    with conn.cursor() as cur:
+        masse = list(ricostruisci_masse(cur).values())
+    return sorted(masse, key=lambda m: m["codice_lotto"])
+
+
+@router.get("/{massa_id}", response_model=TracciabilitaResponse)
+def tracciabilita_massa(
+    massa_id: str,
+    includi_telemetria: bool = True,
+    limite_telemetria: int = Query(default=2500, ge=1, le=20000),
+    _: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    codice = massa_id.strip().upper()
+
+    with conn.cursor() as cur:
+        massa = ricostruisci_masse(cur).get(codice)
+        if not massa:
+            raise HTTPException(status_code=404, detail="Massa non trovata")
+
+        operatori = _mappa_operatori(cur)
+        eventi = _leggi_eventi_massa(cur, codice)
+        timeline = [_formatta_voce_timeline(ev, operatori) for ev in eventi]
+
+        masse_origine: list[str] = []
+        for ev in eventi:
+            if ev["tipo_evento"] == "MASSA_REGISTRATA" and ev["entita_id"] == codice:
+                masse_origine = list(ev["dati"].get("masse_origine") or [])
+
+        analisi_tutte = ricostruisci_analisi(cur)
+        campionamenti = sorted(
+            [c for c in ricostruisci_campionamenti(cur, analisi_tutte).values() if c["massa_id"] == codice],
+            key=lambda c: c["richiesto_il"],
+        )
+        analisi = sorted(
+            [a for a in analisi_tutte.values() if a["massa_id"] == codice],
+            key=lambda a: (a["rilevata_il"], a["versione"]),
+        )
+        lavorazioni = [l for l in ricostruisci_lavorazioni(cur) if l["massa_id"] == codice]
+        esiti = [
+            e for e in ricostruisci_esiti(cur)
+            if codice in e["masse_coinvolte"] or e["nuova_massa_id"] == codice
+        ]
+        riepilogo_tel, serie_tel = _riepilogo_e_serie_telemetria(
+            cur, codice, includi_telemetria, limite_telemetria
+        )
+
+    return {
+        "massa": massa,
+        "masse_origine": masse_origine,
+        "timeline": timeline,
+        "campionamenti": campionamenti,
+        "analisi": analisi,
+        "lavorazioni": lavorazioni,
+        "esiti": esiti,
+        "riepilogo_telemetria": riepilogo_tel,
+        "telemetria": serie_tel,
+    }
