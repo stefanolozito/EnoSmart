@@ -21,8 +21,9 @@ function categoriaEvento(ev) {
 }
 
 function riassumiDettagli(ev) {
+  if (typeof ev.dettagli === "string") return ev.dettagli;
   if (ev.descrizione) return ev.descrizione;
-  const d = ev.dati || {};
+  const d = (ev.dettagli && typeof ev.dettagli === "object" ? ev.dettagli : ev.dati) || {};
   const parti = [];
   if (d.tipo) parti.push(d.tipo);
   if (d.vitigno) parti.push(`${d.vitigno}${d.annata ? ` (${d.annata})` : ""}`);
@@ -38,7 +39,11 @@ function riassumiDettagli(ev) {
   if (d.motivo) parti.push(d.motivo);
   if (d.descrizione) parti.push(d.descrizione);
   if (d.note) parti.push(d.note);
-  return parti.join(" | ");
+  if (parti.length > 0) return parti.join(" | ");
+  return Object.entries(d)
+    .filter(([, val]) => val !== null && val !== undefined && val !== "")
+    .map(([chiave, val]) => `${chiave}: ${typeof val === "object" ? JSON.stringify(val) : val}`)
+    .join(" | ");
 }
 
 export default function TimelineTracciabilita({ eventi = [] }) {
@@ -56,10 +61,12 @@ export default function TimelineTracciabilita({ eventi = [] }) {
           onChange={(e) => setFiltro(e.target.value)}
         >
           <option value="TUTTI">Tutte le fasi</option>
-          <option value="MASSA">Origine e masse</option>
-          <option value="LAVORAZIONE">Lavorazioni e travasi</option>
-          <option value="ANALISI">Campionamenti e analisi</option>
-          <option value="ESITO">Esiti e chiusura</option>
+          <option value="MASSA">Massa</option>
+          <option value="CAMPIONAMENTO">Campionamento</option>
+          <option value="ANALISI">Analisi</option>
+          <option value="LAVORAZIONE">Lavorazione</option>
+          <option value="ESITO">Esito</option>
+          <option value="ALLARME">Allarme</option>
         </select>
       </div>
 
@@ -69,15 +76,21 @@ export default function TimelineTracciabilita({ eventi = [] }) {
         <ol className="timeline-list">
           {filtrati.map((ev, indice) => {
             const dettagli = riassumiDettagli(ev);
+            const categoria = categoriaEvento(ev);
             return (
-              <li key={ev.id || `${ev.tipo_evento}-${indice}`} className="timeline-item">
+              <li
+                key={ev.evento_id || ev.id || `${ev.tipo_evento}-${indice}`}
+                className="timeline-item"
+              >
                 <div className="timeline-head">
                   <div>
-                    <strong>{ETICHETTE_EVENTO[ev.tipo_evento] || ev.tipo_evento}</strong>
+                    <strong>{ev.titolo || ETICHETTE_EVENTO[ev.tipo_evento] || ev.tipo_evento}</strong>
                     {ev.massa_id && <span className="muted-text"> - Lotto {ev.massa_id}</span>}
                   </div>
                   <div className="enologo-actions">
-                    <span className="badge badge-ok">{categoriaEvento(ev)}</span>
+                    <span className={categoria === "ALLARME" ? "badge badge-off" : "badge badge-ok"}>
+                      {categoria}
+                    </span>
                     {ev.avvenuto_il && (
                       <span className="muted-text">
                         {new Date(ev.avvenuto_il).toLocaleString("it-IT")}
@@ -86,6 +99,7 @@ export default function TimelineTracciabilita({ eventi = [] }) {
                   </div>
                 </div>
                 {dettagli && <p className="timeline-detail">{dettagli}</p>}
+                {ev.operatore && <p className="timeline-detail">Operatore: {ev.operatore}</p>}
               </li>
             );
           })}
