@@ -58,7 +58,7 @@ export default function GestioneLavorazioni({ solaLettura = false }) {
               <option value="">Tutti i tipi</option>
               <option value="TRAVASO">Travaso</option>
               <option value="FILTRAGGIO">Filtraggio</option>
-              <option value="PRODOTTO_ENOLOGICO">Prodotto enologico</option>
+              <option value="AGGIUNTA_PRODOTTO">Aggiunta prodotto</option>
               <option value="GENERICA">Generica</option>
             </select>
             <button className="btn-secondary" type="button" onClick={caricaDati}>
@@ -81,15 +81,16 @@ export default function GestioneLavorazioni({ solaLettura = false }) {
                   <strong>{lav.massa_id}</strong>
                   {lav.tipo === "TRAVASO" && (
                     <div className="muted-text">
-                      {lav.serbatoio_sorgente || "N/D"} {"->"} {lav.serbatoio_destinazione || "N/D"}
+                      {lav.serbatoio_origine || "N/D"} {"->"} {lav.serbatoio_destinazione || "N/D"}
                       {lav.volume_litri ? ` | ${lav.volume_litri} L` : ""}
                     </div>
                   )}
-                  {lav.tipo === "PRODOTTO_ENOLOGICO" && (
+                  {lav.tipo === "AGGIUNTA_PRODOTTO" && (
                     <div className="muted-text">
-                      {lav.prodotto_enologico} ({lav.dosaggio})
+                      {lav.prodotto} ({lav.quantita} {lav.unita_misura})
                     </div>
                   )}
+                  {lav.descrizione && <div className="muted-text">{lav.descrizione}</div>}
                   {lav.note && <div className="muted-text">{lav.note}</div>}
                 </div>
                 <div className="enologo-actions">

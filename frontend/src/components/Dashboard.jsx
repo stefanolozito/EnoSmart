@@ -223,11 +223,14 @@ export default function Dashboard({ onNaviga }) {
                     <strong>{lav.massa_id}</strong>
                     {lav.tipo === "TRAVASO" && lav.serbatoio_destinazione && (
                       <span className="muted-text">
-                        {" "}({lav.serbatoio_sorgente || "N/D"} {"->"} {lav.serbatoio_destinazione})
+                        {" "}({lav.serbatoio_origine || "N/D"} {"->"} {lav.serbatoio_destinazione})
                       </span>
                     )}
-                    {lav.tipo === "PRODOTTO_ENOLOGICO" && lav.prodotto_enologico && (
-                      <span className="muted-text"> - {lav.prodotto_enologico}</span>
+                    {lav.tipo === "AGGIUNTA_PRODOTTO" && lav.prodotto && (
+                      <span className="muted-text"> - {lav.prodotto}</span>
+                    )}
+                    {lav.tipo === "GENERICA" && lav.descrizione && (
+                      <span className="muted-text"> - {lav.descrizione}</span>
                     )}
                   </div>
                   <span className="badge badge-ok">{lav.tipo}</span>

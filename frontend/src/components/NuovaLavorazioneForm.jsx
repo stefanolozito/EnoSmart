@@ -4,7 +4,7 @@ import { registraLavorazione } from "../api/lavorazioni.js";
 const TIPI_LAVORAZIONE = [
   { valore: "TRAVASO", label: "Travaso" },
   { valore: "FILTRAGGIO", label: "Filtraggio" },
-  { valore: "PRODOTTO_ENOLOGICO", label: "Aggiunta prodotto enologico" },
+  { valore: "AGGIUNTA_PRODOTTO", label: "Aggiunta prodotto enologico" },
   { valore: "GENERICA", label: "Lavorazione generica" },
 ];
 
@@ -13,8 +13,11 @@ const STATO_INIZIALE = {
   massa_id: "",
   serbatoio_destinazione: "",
   volume_litri: "",
-  prodotto_enologico: "",
-  dosaggio: "",
+  nuovo_stato_massa: "",
+  prodotto: "",
+  quantita: "",
+  unita_misura: "",
+  descrizione: "",
   note: "",
 };
 
@@ -39,11 +42,20 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
 
     if (form.tipo === "TRAVASO") {
       payload.serbatoio_destinazione = form.serbatoio_destinazione;
-      payload.volume_litri = Number(form.volume_litri);
+      if (form.volume_litri !== "") {
+        payload.volume_litri = Number(form.volume_litri);
+      }
+      if (form.nuovo_stato_massa) {
+        payload.nuovo_stato_massa = form.nuovo_stato_massa;
+      }
     }
-    if (form.tipo === "PRODOTTO_ENOLOGICO") {
-      payload.prodotto_enologico = form.prodotto_enologico.trim();
-      payload.dosaggio = form.dosaggio.trim();
+    if (form.tipo === "AGGIUNTA_PRODOTTO") {
+      payload.prodotto = form.prodotto.trim();
+      payload.quantita = Number(form.quantita);
+      payload.unita_misura = form.unita_misura.trim();
+    }
+    if (form.tipo === "GENERICA") {
+      payload.descrizione = form.descrizione.trim();
     }
 
     setCaricamento(true);
@@ -120,21 +132,33 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
                 </select>
               </div>
               <div className="form-field">
-                <label htmlFor="lav-vol">Volume travaso (litri)</label>
+                <label htmlFor="lav-vol">Volume travaso (litri, opzionale)</label>
                 <input
                   id="lav-vol"
                   type="number"
                   min={0.1}
                   step="any"
+                  placeholder="Vuoto = intero volume massa"
                   value={form.volume_litri}
                   onChange={(e) => aggiornaCampo("volume_litri", e.target.value)}
-                  required
                 />
+              </div>
+              <div className="form-field">
+                <label htmlFor="lav-stato">Nuovo stato massa (opzionale)</label>
+                <select
+                  id="lav-stato"
+                  value={form.nuovo_stato_massa}
+                  onChange={(e) => aggiornaCampo("nuovo_stato_massa", e.target.value)}
+                >
+                  <option value="">Mantieni stato attuale</option>
+                  <option value="IN_FERMENTAZIONE">In fermentazione</option>
+                  <option value="IN_STOCCAGGIO">In stoccaggio</option>
+                </select>
               </div>
             </div>
           )}
 
-          {form.tipo === "PRODOTTO_ENOLOGICO" && (
+          {form.tipo === "AGGIUNTA_PRODOTTO" && (
             <div className="form-grid">
               <div className="form-field">
                 <label htmlFor="lav-prodotto">Prodotto enologico</label>
@@ -142,37 +166,60 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
                   id="lav-prodotto"
                   type="text"
                   maxLength={100}
-                  value={form.prodotto_enologico}
-                  onChange={(e) => aggiornaCampo("prodotto_enologico", e.target.value)}
+                  value={form.prodotto}
+                  onChange={(e) => aggiornaCampo("prodotto", e.target.value)}
                   required
                 />
               </div>
               <div className="form-field">
-                <label htmlFor="lav-dosaggio">Dosaggio</label>
+                <label htmlFor="lav-quantita">Quantita</label>
                 <input
-                  id="lav-dosaggio"
+                  id="lav-quantita"
+                  type="number"
+                  min={0.01}
+                  step="any"
+                  value={form.quantita}
+                  onChange={(e) => aggiornaCampo("quantita", e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="lav-unita">Unita di misura</label>
+                <input
+                  id="lav-unita"
                   type="text"
-                  maxLength={64}
-                  placeholder="Es. 5 g/hL"
-                  value={form.dosaggio}
-                  onChange={(e) => aggiornaCampo("dosaggio", e.target.value)}
+                  maxLength={20}
+                  placeholder="Es. g/hL, kg, L"
+                  value={form.unita_misura}
+                  onChange={(e) => aggiornaCampo("unita_misura", e.target.value)}
                   required
                 />
               </div>
             </div>
           )}
 
+          {form.tipo === "GENERICA" && (
+            <div className="form-field">
+              <label htmlFor="lav-desc">Descrizione lavorazione</label>
+              <input
+                id="lav-desc"
+                type="text"
+                maxLength={255}
+                value={form.descrizione}
+                onChange={(e) => aggiornaCampo("descrizione", e.target.value)}
+                required
+              />
+            </div>
+          )}
+
           <div className="form-field">
-            <label htmlFor="lav-note">
-              {form.tipo === "GENERICA" ? "Descrizione lavorazione" : "Note (opzionale)"}
-            </label>
+            <label htmlFor="lav-note">Note (opzionale)</label>
             <input
               id="lav-note"
               type="text"
               maxLength={255}
               value={form.note}
               onChange={(e) => aggiornaCampo("note", e.target.value)}
-              required={form.tipo === "GENERICA"}
             />
           </div>
 
