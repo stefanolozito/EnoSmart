@@ -9,16 +9,20 @@ const TIPI_ESITO = [
 ];
 
 const STATO_INIZIALE = {
-  tipo_esito: "CONFEZIONAMENTO",
+  tipo: "CONFEZIONAMENTO",
   massa_id: "",
-  massa_destinazione_id: "",
+  masse_origine_ids: [],
+  nuovo_codice_lotto: "",
+  serbatoio_destinazione: "",
+  vitigno: "",
+  annata: String(new Date().getFullYear()),
   lotto_confezionamento: "",
   acquirente: "",
   motivo: "",
   note: "",
 };
 
-export default function NuovoEsitoForm({ masse = [], onCreato }) {
+export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) {
   const [aperto, setAperto] = useState(false);
   const [form, setForm] = useState(STATO_INIZIALE);
   const [errore, setErrore] = useState("");
@@ -28,26 +32,38 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
     setForm((prev) => ({ ...prev, [campo]: valore }));
   }
 
+  function toggleMassaBlend(id) {
+    setForm((prev) => {
+      const esiste = prev.masse_origine_ids.includes(id);
+      const lista = esiste
+        ? prev.masse_origine_ids.filter((m) => m !== id)
+        : [...prev.masse_origine_ids, id];
+      return { ...prev, masse_origine_ids: lista };
+    });
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setErrore("");
-    const payload = {
-      tipo_esito: form.tipo_esito,
-      massa_id: form.massa_id,
-      note: form.note.trim() || null,
-    };
+    const payload = { tipo: form.tipo, note: form.note.trim() || null };
 
-    if (form.tipo_esito === "BLEND") {
-      payload.massa_destinazione_id = form.massa_destinazione_id;
-    }
-    if (form.tipo_esito === "CONFEZIONAMENTO" && form.lotto_confezionamento.trim()) {
-      payload.lotto_confezionamento = form.lotto_confezionamento.trim();
-    }
-    if (form.tipo_esito === "VENDITA_SFUSO" && form.acquirente.trim()) {
-      payload.acquirente = form.acquirente.trim();
-    }
-    if (form.tipo_esito === "DISTRUZIONE") {
-      payload.motivo = form.motivo.trim();
+    if (form.tipo === "BLEND") {
+      payload.masse_origine_ids = form.masse_origine_ids;
+      payload.nuovo_codice_lotto = form.nuovo_codice_lotto.trim();
+      payload.serbatoio_destinazione = form.serbatoio_destinazione;
+      payload.vitigno = form.vitigno.trim();
+      payload.annata = Number(form.annata);
+    } else {
+      payload.massa_id = form.massa_id;
+      if (form.tipo === "CONFEZIONAMENTO" && form.lotto_confezionamento.trim()) {
+        payload.lotto_confezionamento = form.lotto_confezionamento.trim();
+      }
+      if (form.tipo === "VENDITA_SFUSO" && form.acquirente.trim()) {
+        payload.acquirente = form.acquirente.trim();
+      }
+      if (form.tipo === "DISTRUZIONE") {
+        payload.motivo = form.motivo.trim();
+      }
     }
 
     setCaricamento(true);
@@ -63,7 +79,14 @@ export default function NuovoEsitoForm({ masse = [], onCreato }) {
     }
   }
 
-  const masseDestinazione = masse.filter((m) => m.id !== form.massa_id);
+  const serbatoiOrigineBlend = new Set(
+    masse
+      .filter((m) => form.masse_origine_ids.includes(m.id))
+      .map((m) => m.serbatoio_codice)
+  );
+  const serbatoiBlend = serbatoi.filter(
+    (s) => s.stato === "LIBERO" || serbatoiOrigineBlend.has(s.codice)
+  );
 
   return (
     <section className="panel-card">
