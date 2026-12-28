@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { listaMasse } from "../api/masse.js";
-import { getTracciabilitaMassa } from "../api/tracciabilita.js";
+import { getTracciabilitaMassa, listaLottiTracciabili } from "../api/tracciabilita.js";
 import TimelineTracciabilita from "./TimelineTracciabilita.jsx";
 
 export default function GestioneTracciabilita() {
@@ -11,7 +10,7 @@ export default function GestioneTracciabilita() {
   const [errore, setErrore] = useState("");
 
   useEffect(() => {
-    listaMasse(true)
+    listaLottiTracciabili()
       .then((dati) => setLotti(dati))
       .catch(() => setErrore("Impossibile caricare l'elenco dei lotti"));
   }, []);
@@ -79,34 +78,69 @@ export default function GestioneTracciabilita() {
               </p>
             )}
 
-            {scheda.esito_finale && (
+            <p className="muted-text">
+              Campionamenti: {scheda.campionamenti?.length || 0} | Analisi:{" "}
+              {scheda.analisi?.length || 0} | Lavorazioni: {scheda.lavorazioni?.length || 0} |
+              Esiti: {scheda.esiti?.length || 0}
+            </p>
+
+            {scheda.esiti?.length > 0 && (
               <p className="muted-text">
-                Esito finale: <strong>{scheda.esito_finale.tipo}</strong>
-                {scheda.esito_finale.lotto_confezionamento
-                  ? ` | Lotto confezionamento ${scheda.esito_finale.lotto_confezionamento}`
-                  : ""}
-                {scheda.esito_finale.acquirente
-                  ? ` | Acquirente: ${scheda.esito_finale.acquirente}`
-                  : ""}
+                Esiti registrati:{" "}
+                {scheda.esiti
+                  .map((e) =>
+                    [e.tipo, e.lotto_confezionamento, e.acquirente, e.motivo]
+                      .filter(Boolean)
+                      .join(" - ")
+                  )
+                  .join(" ; ")}
               </p>
             )}
 
             {scheda.masse_origine?.length > 0 && (
               <div className="enologo-actions">
                 <span className="muted-text">Masse di origine (blend):</span>
-                {scheda.masse_origine.map((orig) => (
-                  <button
-                    key={orig}
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => cercaTracciabilita(orig)}
-                  >
-                    {orig}
-                  </button>
-                ))}
+                {scheda.masse_origine.map((orig) => {
+                  const codice = typeof orig === "string" ? orig : orig.codice_lotto || orig.id;
+                  return (
+                    <button
+                      key={codice}
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => cercaTracciabilita(codice)}
+                    >
+                      {codice}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </section>
+
+          {scheda.riepilogo_telemetria && (
+            <section className="panel-card">
+              <div className="panel-header">
+                <h2 className="panel-title">Riepilogo telemetria</h2>
+                <span
+                  className={
+                    scheda.riepilogo_telemetria.allarmi_fuori_soglia > 0
+                      ? "badge badge-off"
+                      : "badge badge-ok"
+                  }
+                >
+                  Allarmi: {scheda.riepilogo_telemetria.allarmi_fuori_soglia || 0}
+                </span>
+              </div>
+              <p className="muted-text">
+                Letture: {scheda.riepilogo_telemetria.totale_letture || 0} | Temperatura:{" "}
+                {scheda.riepilogo_telemetria.temp_min ?? "N/D"} /{" "}
+                {scheda.riepilogo_telemetria.temp_max ?? "N/D"} °C (media{" "}
+                {scheda.riepilogo_telemetria.temp_media ?? "N/D"} °C) | Densita:{" "}
+                {scheda.riepilogo_telemetria.densita_min ?? "N/D"} /{" "}
+                {scheda.riepilogo_telemetria.densita_max ?? "N/D"}
+              </p>
+            </section>
+          )}
 
           <TimelineTracciabilita eventi={scheda.timeline || []} />
         </>
