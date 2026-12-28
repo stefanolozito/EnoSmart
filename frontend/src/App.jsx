@@ -6,6 +6,7 @@ import CambiaPasswordForm from "./components/CambiaPasswordForm.jsx";
 import Dashboard from "./components/Dashboard.jsx";
 import GestioneAnalisi from "./components/GestioneAnalisi.jsx";
 import GestioneEnologi from "./components/GestioneEnologi.jsx";
+import GestioneEsiti from "./components/GestioneEsiti.jsx";
 import GestioneLavorazioni from "./components/GestioneLavorazioni.jsx";
 import GestioneMasse from "./components/GestioneMasse.jsx";
 import GestioneSerbatoi from "./components/GestioneSerbatoi.jsx";
@@ -148,6 +149,9 @@ export default function App() {
             )}
             {sezione === "lavorazioni" && (
               <GestioneLavorazioni solaLettura={utente.ruolo !== "MANAGER"} />
+            )}
+            {sezione === "esiti" && (
+              <GestioneEsiti solaLettura={utente.ruolo !== "MANAGER"} />
             )}
             {sezione === "enologi" && utente.ruolo === "MANAGER" && (
               <GestioneEnologi />
