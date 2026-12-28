@@ -216,19 +216,124 @@ def _prepara_esito_singola_massa(
     return payload, eventi
 
 
+def _prepara_esito_blend(
+    cur: psycopg.Cursor,
+    esito_id: str,
+    dati: RegistraEsitoRequest,
+    utente_id: int,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    origine_ids = list(dict.fromkeys(m.strip().upper() for m in (dati.masse_origine_ids or []) if m.strip()))
+    nuovo_codice = (dati.nuovo_codice_lotto or "").strip().upper()
+    dest_codice = (dati.serbatoio_destinazione or "").strip().upper()
+
+    masse_map = ricostruisci_masse(cur)
+    if nuovo_codice in masse_map:
+        raise HTTPException(status_code=409, detail="Nuovo codice massa gia esistente")
+
+    analisi_map = ricostruisci_analisi(cur)
+    origini: list[dict[str, Any]] = []
+    verifiche_per_massa: dict[str, Any] = {}
+    violazioni: list[str] = []
+
+    for mid in origine_ids:
+        massa = masse_map.get(mid)
+        if not massa:
+            raise HTTPException(status_code=404, detail=f"Massa non trovata: {mid}")
+        if massa["stato"] == "CHIUSA":
+            raise HTTPException(status_code=409, detail=f"Massa gia chiusa: {mid}")
+        esito_chimico = verifica_limiti_chimici(analisi_map, mid)
+        verifiche_per_massa[mid] = esito_chimico
+        if not esito_chimico["conforme"]:
+            violazioni.extend(esito_chimico["violazioni"])
+        origini.append(massa)
+
+    if violazioni:
+        raise HTTPException(status_code=422, detail="; ".join(violazioni))
+
+    serbatoi_orig = {m["serbatoio_codice"] for m in origini if m["serbatoio_codice"]}
+    serbatoio_dest = ricostruisci_serbatoi(cur).get(dest_codice)
+    if not serbatoio_dest or serbatoio_dest["stato"] == "RIMOSSO":
+        raise HTTPException(status_code=404, detail="Serbatoio di destinazione non trovato")
+    if serbatoio_dest["stato"] != "LIBERO" and dest_codice not in serbatoi_orig:
+        raise HTTPException(status_code=409, detail="Serbatoio di destinazione gia occupato")
+
+    volume_totale = sum(m["volume_litri"] for m in origini)
+    if volume_totale > serbatoio_dest["capacita_litri"]:
+        raise HTTPException(status_code=400, detail="Volume totale del blend superiore alla capacita del serbatoio")
+
+    payload: dict[str, Any] = {
+        "tipo": "BLEND",
+        "masse_coinvolte": origine_ids,
+        "nuova_massa_id": nuovo_codice,
+        "serbatoio_destinazione": dest_codice,
+        "volume_totale_litri": volume_totale,
+        "lotto_confezionamento": None,
+        "acquirente": None,
+        "motivo": None,
+        "note": dati.note.strip() if dati.note else None,
+        "verifica_chimica": {"conforme": True, "per_massa": verifiche_per_massa},
+    }
+    eventi: list[dict[str, Any]] = [
+        {"tipo_evento": "ESITO_REGISTRATO", "entita_tipo": "ESITO", "entita_id": esito_id, "dati": payload, "utente_id": utente_id},
+    ]
+    for m in origini:
+        eventi.append({
+            "tipo_evento": "MASSA_CHIUSA",
+            "entita_tipo": "MASSA",
+            "entita_id": m["id"],
+            "dati": {"esito_id": esito_id, "tipo_esito": "BLEND", "nuova_massa_id": nuovo_codice},
+            "utente_id": utente_id,
+        })
+        if m["serbatoio_codice"]:
+            eventi.append({
+                "tipo_evento": "SERBATOIO_LIBERATO",
+                "entita_tipo": "SERBATOIO",
+                "entita_id": m["serbatoio_codice"],
+                "dati": {"massa_id": m["id"], "esito_id": esito_id},
+                "utente_id": utente_id,
+            })
+
+    eventi.extend([
+        {
+            "tipo_evento": "MASSA_REGISTRATA",
+            "entita_tipo": "MASSA",
+            "entita_id": nuovo_codice,
+            "dati": {
+                "tipo": "VINO",
+                "vitigno": (dati.vitigno or "").strip(),
+                "annata": dati.annata,
+                "volume_litri": volume_totale,
+                "serbatoio_codice": dest_codice,
+                "masse_origine": origine_ids,
+                "esito_blend_id": esito_id,
+                "note": dati.note.strip() if dati.note else None,
+            },
+            "utente_id": utente_id,
+        },
+        {
+            "tipo_evento": "SERBATOIO_OCCUPATO",
+            "entita_tipo": "SERBATOIO",
+            "entita_id": dest_codice,
+            "dati": {"massa_id": nuovo_codice, "volume_litri": volume_totale},
+            "utente_id": utente_id,
+        },
+    ])
+    return payload, eventi
+
+
 @router.post("", response_model=EsitoResponse, status_code=201)
 def registra_esito(
     dati: RegistraEsitoRequest,
     manager: dict = Depends(richiedi_ruolo("MANAGER")),
     conn: psycopg.Connection = Depends(get_db),
 ):
-    if dati.tipo == "BLEND":
-        raise HTTPException(status_code=501, detail="Gestione blend non ancora attiva")
-
     esito_id = f"ESI-{uuid4().hex[:8].upper()}"
     with conn.transaction():
         with conn.cursor() as cur:
-            payload, eventi = _prepara_esito_singola_massa(cur, esito_id, dati, manager["id"])
+            if dati.tipo == "BLEND":
+                payload, eventi = _prepara_esito_blend(cur, esito_id, dati, manager["id"])
+            else:
+                payload, eventi = _prepara_esito_singola_massa(cur, esito_id, dati, manager["id"])
         evento_esito = inserisci_eventi_atomici(conn, eventi)[0]
 
     return {
