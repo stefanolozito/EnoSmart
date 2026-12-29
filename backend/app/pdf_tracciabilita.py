@@ -149,3 +149,50 @@ def _scrivi_telemetria_e_picchi(pdf: FPDF, dati: dict[str, Any]) -> None:
         pdf.cell(0, 4.5, _testo(f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: densita {r['densita']} ({r['temperatura']} C){stato}"), new_x="LMARGIN", new_y="NEXT")
 
 
+def _scrivi_analisi_lavorazioni_esiti(pdf: FPDF, dati: dict[str, Any]) -> None:
+    _titolo_sezione(pdf, f"Analisi di laboratorio ({len(dati.get('analisi') or [])})")
+    for a in dati.get("analisi") or []:
+        pdf.multi_cell(
+            0, 4.5,
+            _testo(
+                f"- {a['id']} (v{a['versione']}) {_formatta_data(a['rilevata_il'])} | "
+                f"Alcol {a['grado_alcolico']}%, pH {a['ph']}, Ac. tot {a['acidita_totale']}, "
+                f"Ac. vol {a['acidita_volatile']}, SO2 tot/lib {a['so2_totale']}/{a['so2_libera']}, "
+                f"Zuccheri {a['zuccheri_residui']}"
+            ),
+        )
+    if not dati.get("analisi"):
+        pdf.cell(0, 5, "Nessuna analisi registrata.", new_x="LMARGIN", new_y="NEXT")
+
+    _titolo_sezione(pdf, f"Lavorazioni ({len(dati.get('lavorazioni') or [])}) ed Esiti ({len(dati.get('esiti') or [])})")
+    for lav in dati.get("lavorazioni") or []:
+        extra = f" | {lav.get('serbatoio_origine')} -> {lav.get('serbatoio_destinazione')}" if lav["tipo"] == "TRAVASO" else ""
+        if lav.get("prodotto"):
+            extra += f" | {lav['prodotto']} ({lav.get('quantita')} {lav.get('unita_misura')})"
+        if lav.get("descrizione"):
+            extra += f" | {lav['descrizione']}"
+        pdf.multi_cell(0, 4.5, _testo(f"- [LAV] {_formatta_data(lav['eseguita_il'])} | {lav['tipo']}{extra}"))
+    for e in dati.get("esiti") or []:
+        extra = " | ".join(filter(None, [e.get("lotto_confezionamento"), e.get("acquirente"), e.get("nuova_massa_id"), e.get("motivo")]))
+        pdf.multi_cell(0, 4.5, _testo(f"- [ESITO] {_formatta_data(e['registrato_il'])} | {e['tipo']} ({e['volume_totale_litri']} L){' | ' + extra if extra else ''}"))
+
+
+def _scrivi_timeline(pdf: FPDF, dati: dict[str, Any]) -> None:
+    eventi = dati.get("timeline") or []
+    _titolo_sezione(pdf, f"Cronologia completa ({len(eventi)} eventi)")
+    for ev in eventi:
+        operatore = f" ({ev['operatore']})" if ev.get("operatore") else ""
+        pdf.multi_cell(0, 4.5, _testo(f"- {_formatta_data(ev['avvenuto_il'])} [{ev['categoria']}] {ev['titolo']}{operatore}"))
+
+
+def genera_pdf_tracciabilita(dati: dict[str, Any]) -> bytes:
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    _scrivi_anagrafica(pdf, dati)
+    _scrivi_telemetria_e_picchi(pdf, dati)
+    _scrivi_analisi_lavorazioni_esiti(pdf, dati)
+    _scrivi_timeline(pdf, dati)
+    return bytes(pdf.output())
+
+
