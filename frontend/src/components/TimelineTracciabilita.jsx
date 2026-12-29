@@ -9,6 +9,7 @@ const ETICHETTE_EVENTO = {
   ANALISI_INSERITA: "Analisi di laboratorio",
   ANALISI_AGGIORNATA: "Aggiornamento analisi",
   ESITO_REGISTRATO: "Esito finale",
+  SOGLIE_CONFIGURATE: "Soglie configurate",
 };
 
 function categoriaEvento(ev) {
@@ -17,6 +18,7 @@ function categoriaEvento(ev) {
   if (tipo.startsWith("LAVORAZIONE") || tipo === "MASSA_TRASFERITA") return "LAVORAZIONE";
   if (tipo.startsWith("ANALISI") || tipo.startsWith("CAMPIONAMENTO")) return "ANALISI";
   if (tipo.startsWith("ESITO") || tipo === "MASSA_CHIUSA") return "ESITO";
+  if (tipo.startsWith("SOGLIE")) return "SOGLIE";
   return "MASSA";
 }
 
@@ -66,6 +68,7 @@ export default function TimelineTracciabilita({ eventi = [] }) {
           <option value="ANALISI">Analisi</option>
           <option value="LAVORAZIONE">Lavorazione</option>
           <option value="ESITO">Esito</option>
+          <option value="SOGLIE">Soglie</option>
           <option value="ALLARME">Allarme</option>
         </select>
       </div>
