@@ -16,6 +16,7 @@ import LoginForm from "./components/LoginForm.jsx";
 import MenuAreaPersonale from "./components/MenuAreaPersonale.jsx";
 import MenuNavigazione from "./components/MenuNavigazione.jsx";
 import MonitoraggioRealtime from "./components/MonitoraggioRealtime.jsx";
+import StoricoTelemetria from "./components/StoricoTelemetria.jsx";
 
 export default function App() {
   const [utente, setUtente] = useState(null);
@@ -142,6 +143,7 @@ export default function App() {
             {sezione === "fermentazione" && (
               <>
                 <MonitoraggioRealtime />
+                <StoricoTelemetria />
                 <GestioneSoglie />
               </>
             )}
