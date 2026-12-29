@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { getTracciabilitaMassa, listaLottiTracciabili } from "../api/tracciabilita.js";
+import {
+  getTracciabilitaMassa,
+  listaLottiTracciabili,
+  scaricaPdfTracciabilita,
+} from "../api/tracciabilita.js";
 import GraficoTelemetria from "./GraficoTelemetria.jsx";
 import TimelineTracciabilita from "./TimelineTracciabilita.jsx";
 
@@ -8,6 +12,7 @@ export default function GestioneTracciabilita() {
   const [codiceSelezionato, setCodiceSelezionato] = useState("");
   const [scheda, setScheda] = useState(null);
   const [caricamento, setCaricamento] = useState(false);
+  const [downloadPdf, setDownloadPdf] = useState(false);
   const [errore, setErrore] = useState("");
 
   useEffect(() => {
@@ -29,6 +34,20 @@ export default function GestioneTracciabilita() {
       setErrore(err.message || "Impossibile recuperare la tracciabilita del lotto");
     } finally {
       setCaricamento(false);
+    }
+  }
+
+  async function handleScaricaPdf() {
+    const codice = scheda?.massa?.codice_lotto || codiceSelezionato;
+    if (!codice) return;
+    setErrore("");
+    setDownloadPdf(true);
+    try {
+      await scaricaPdfTracciabilita(codice);
+    } catch (err) {
+      setErrore(err.message || "Impossibile scaricare il PDF");
+    } finally {
+      setDownloadPdf(false);
     }
   }
 
@@ -66,7 +85,17 @@ export default function GestioneTracciabilita() {
               <h2 className="panel-title">
                 Lotto {scheda.massa?.codice_lotto || codiceSelezionato}
               </h2>
-              <span className="badge badge-ok">{scheda.massa?.stato || "TRACCIATO"}</span>
+              <div className="enologo-actions">
+                <span className="badge badge-ok">{scheda.massa?.stato || "TRACCIATO"}</span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={downloadPdf}
+                  onClick={handleScaricaPdf}
+                >
+                  {downloadPdf ? "Generazione PDF..." : "Scarica PDF"}
+                </button>
+              </div>
             </div>
 
             {scheda.massa && (
