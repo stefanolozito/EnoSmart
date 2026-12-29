@@ -8,6 +8,11 @@ def _testo(valore: Any) -> str:
     return str(valore or "").encode("latin-1", "replace").decode("latin-1")
 
 
+def _riga(pdf: FPDF, testo: Any, h: float = 4.8) -> None:
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(pdf.epw, h, _testo(testo), new_x="LMARGIN", new_y="NEXT")
+
+
 def _formatta_data(valore: Any) -> str:
     if isinstance(valore, datetime):
         return valore.strftime("%d/%m/%Y %H:%M")
@@ -21,6 +26,7 @@ def _formatta_data(valore: Any) -> str:
 
 def _titolo_sezione(pdf: FPDF, testo: str) -> None:
     pdf.ln(3)
+    pdf.set_x(pdf.l_margin)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(107, 29, 42)
     pdf.cell(0, 7, _testo(testo), new_x="LMARGIN", new_y="NEXT")
@@ -40,18 +46,17 @@ def _scrivi_anagrafica(pdf: FPDF, dati: dict[str, Any]) -> None:
     pdf.set_text_color(92, 99, 95)
     pdf.cell(0, 5, f"Generato il {datetime.now().strftime('%d/%m/%Y %H:%M')}", new_x="LMARGIN", new_y="NEXT")
     _titolo_sezione(pdf, "Dati del lotto")
-    pdf.multi_cell(
-        0, 5,
-        _testo(
-            f"Codice: {m['codice_lotto']} | Tipo: {m['tipo']} | Stato: {m['stato']}\n"
-            f"Vitigno: {m['vitigno']} ({m['annata']}) | Volume: {m['volume_litri']} L | "
-            f"Serbatoio: {m.get('serbatoio_codice') or 'N/D'}"
-        ),
+    _riga(
+        pdf,
+        f"Codice: {m['codice_lotto']} | Tipo: {m['tipo']} | Stato: {m['stato']}\n"
+        f"Vitigno: {m['vitigno']} ({m['annata']}) | Volume: {m['volume_litri']} L | "
+        f"Serbatoio: {m.get('serbatoio_codice') or 'N/D'}",
+        h=5,
     )
     if dati.get("masse_origine"):
-        pdf.multi_cell(0, 5, _testo(f"Masse origine (blend): {', '.join(dati['masse_origine'])}"))
+        _riga(pdf, f"Masse origine (blend): {', '.join(dati['masse_origine'])}", h=5)
     if m.get("note"):
-        pdf.multi_cell(0, 5, _testo(f"Note: {m['note']}"))
+        _riga(pdf, f"Note: {m['note']}", h=5)
 
 
 def _disegna_grafico_serie(
@@ -118,13 +123,12 @@ def _scrivi_telemetria_e_picchi(pdf: FPDF, dati: dict[str, Any]) -> None:
         pdf.cell(0, 5, "Nessuna lettura telemetrica registrata per questo lotto.", new_x="LMARGIN", new_y="NEXT")
         return
 
-    pdf.multi_cell(
-        0, 5,
-        _testo(
-            f"Letture totali: {riep['totale_letture']} | Allarmi fuori soglia: {riep['allarmi_fuori_soglia']}\n"
-            f"Temperatura min/max/media: {riep.get('temp_min')} / {riep.get('temp_max')} / {riep.get('temp_media')} C | "
-            f"Densita min/max: {riep.get('densita_min')} / {riep.get('densita_max')}"
-        ),
+    _riga(
+        pdf,
+        f"Letture totali: {riep['totale_letture']} | Allarmi fuori soglia: {riep['allarmi_fuori_soglia']}\n"
+        f"Temperatura min/max/media: {riep.get('temp_min')} / {riep.get('temp_max')} / {riep.get('temp_media')} C | "
+        f"Densita min/max: {riep.get('densita_min')} / {riep.get('densita_max')}",
+        h=5,
     )
     pdf.ln(2)
     _disegna_grafico_serie(pdf, serie, "temperatura", "Andamento Temperatura", " C", (180, 35, 24))
@@ -152,14 +156,13 @@ def _scrivi_telemetria_e_picchi(pdf: FPDF, dati: dict[str, Any]) -> None:
 def _scrivi_analisi_lavorazioni_esiti(pdf: FPDF, dati: dict[str, Any]) -> None:
     _titolo_sezione(pdf, f"Analisi di laboratorio ({len(dati.get('analisi') or [])})")
     for a in dati.get("analisi") or []:
-        pdf.multi_cell(
-            0, 4.5,
-            _testo(
-                f"- {a['id']} (v{a['versione']}) {_formatta_data(a['rilevata_il'])} | "
-                f"Alcol {a['grado_alcolico']}%, pH {a['ph']}, Ac. tot {a['acidita_totale']}, "
-                f"Ac. vol {a['acidita_volatile']}, SO2 tot/lib {a['so2_totale']}/{a['so2_libera']}, "
-                f"Zuccheri {a['zuccheri_residui']}"
-            ),
+        _riga(
+            pdf,
+            f"- {a['id']} (v{a['versione']}) {_formatta_data(a['rilevata_il'])} | "
+            f"Alcol {a['grado_alcolico']}%, pH {a['ph']}, Ac. tot {a['acidita_totale']}, "
+            f"Ac. vol {a['acidita_volatile']}, SO2 tot/lib {a['so2_totale']}/{a['so2_libera']}, "
+            f"Zuccheri {a['zuccheri_residui']}",
+            h=4.5,
         )
     if not dati.get("analisi"):
         pdf.cell(0, 5, "Nessuna analisi registrata.", new_x="LMARGIN", new_y="NEXT")
@@ -171,10 +174,10 @@ def _scrivi_analisi_lavorazioni_esiti(pdf: FPDF, dati: dict[str, Any]) -> None:
             extra += f" | {lav['prodotto']} ({lav.get('quantita')} {lav.get('unita_misura')})"
         if lav.get("descrizione"):
             extra += f" | {lav['descrizione']}"
-        pdf.multi_cell(0, 4.5, _testo(f"- [LAV] {_formatta_data(lav['eseguita_il'])} | {lav['tipo']}{extra}"))
+        _riga(pdf, f"- [LAV] {_formatta_data(lav['eseguita_il'])} | {lav['tipo']}{extra}", h=4.5)
     for e in dati.get("esiti") or []:
         extra = " | ".join(filter(None, [e.get("lotto_confezionamento"), e.get("acquirente"), e.get("nuova_massa_id"), e.get("motivo")]))
-        pdf.multi_cell(0, 4.5, _testo(f"- [ESITO] {_formatta_data(e['registrato_il'])} | {e['tipo']} ({e['volume_totale_litri']} L){' | ' + extra if extra else ''}"))
+        _riga(pdf, f"- [ESITO] {_formatta_data(e['registrato_il'])} | {e['tipo']} ({e['volume_totale_litri']} L){' | ' + extra if extra else ''}", h=4.5)
 
 
 def _scrivi_timeline(pdf: FPDF, dati: dict[str, Any]) -> None:
@@ -182,7 +185,7 @@ def _scrivi_timeline(pdf: FPDF, dati: dict[str, Any]) -> None:
     _titolo_sezione(pdf, f"Cronologia completa ({len(eventi)} eventi)")
     for ev in eventi:
         operatore = f" ({ev['operatore']})" if ev.get("operatore") else ""
-        pdf.multi_cell(0, 4.5, _testo(f"- {_formatta_data(ev['avvenuto_il'])} [{ev['categoria']}] {ev['titolo']}{operatore}"))
+        _riga(pdf, f"- {_formatta_data(ev['avvenuto_il'])} [{ev['categoria']}] {ev['titolo']}{operatore}", h=4.5)
 
 
 def genera_pdf_tracciabilita(dati: dict[str, Any]) -> bytes:
