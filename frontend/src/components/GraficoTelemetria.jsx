@@ -102,4 +102,3 @@ export default function GraficoTelemetria({ letture = [], soglie = null }) {
     </div>
   );
 }
-
