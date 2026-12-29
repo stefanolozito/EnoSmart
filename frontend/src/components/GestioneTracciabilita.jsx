@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getTracciabilitaMassa, listaLottiTracciabili } from "../api/tracciabilita.js";
+import GraficoTelemetria from "./GraficoTelemetria.jsx";
 import TimelineTracciabilita from "./TimelineTracciabilita.jsx";
 
 export default function GestioneTracciabilita() {
@@ -139,6 +140,9 @@ export default function GestioneTracciabilita() {
                 {scheda.riepilogo_telemetria.densita_min ?? "N/D"} /{" "}
                 {scheda.riepilogo_telemetria.densita_max ?? "N/D"}
               </p>
+              {scheda.telemetria?.length > 0 && (
+                <GraficoTelemetria letture={scheda.telemetria} />
+              )}
             </section>
           )}
 
@@ -148,3 +152,4 @@ export default function GestioneTracciabilita() {
     </div>
   );
 }
+
