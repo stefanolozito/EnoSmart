@@ -109,3 +109,43 @@ def _disegna_grafico_serie(
     pdf.ln(2)
 
 
+def _scrivi_telemetria_e_picchi(pdf: FPDF, dati: dict[str, Any]) -> None:
+    riep = dati.get("riepilogo_telemetria") or {}
+    serie = dati.get("telemetria") or []
+    _titolo_sezione(pdf, "Telemetria e grafici cinetici")
+
+    if not riep.get("totale_letture"):
+        pdf.cell(0, 5, "Nessuna lettura telemetrica registrata per questo lotto.", new_x="LMARGIN", new_y="NEXT")
+        return
+
+    pdf.multi_cell(
+        0, 5,
+        _testo(
+            f"Letture totali: {riep['totale_letture']} | Allarmi fuori soglia: {riep['allarmi_fuori_soglia']}\n"
+            f"Temperatura min/max/media: {riep.get('temp_min')} / {riep.get('temp_max')} / {riep.get('temp_media')} C | "
+            f"Densita min/max: {riep.get('densita_min')} / {riep.get('densita_max')}"
+        ),
+    )
+    pdf.ln(2)
+    _disegna_grafico_serie(pdf, serie, "temperatura", "Andamento Temperatura", " C", (180, 35, 24))
+    _disegna_grafico_serie(pdf, serie, "densita", "Andamento Densita", "", (107, 29, 42))
+
+    top_temp = sorted(serie, key=lambda r: float(r["temperatura"]), reverse=True)[:5]
+    top_dens = sorted(serie, key=lambda r: float(r["densita"]), reverse=True)[:5]
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(31, 36, 33)
+    pdf.cell(0, 5, "Letture con temperatura piu alta (top 5):", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 8.5)
+    for r in top_temp:
+        stato = " [FUORI SOGLIA]" if r.get("fuori_soglia") else ""
+        pdf.cell(0, 4.5, _testo(f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: {r['temperatura']} C (densita {r['densita']}){stato}"), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(1)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(0, 5, "Letture con densita piu alta (top 5):", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 8.5)
+    for r in top_dens:
+        stato = " [FUORI SOGLIA]" if r.get("fuori_soglia") else ""
+        pdf.cell(0, 4.5, _testo(f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: densita {r['densita']} ({r['temperatura']} C){stato}"), new_x="LMARGIN", new_y="NEXT")
+
+
