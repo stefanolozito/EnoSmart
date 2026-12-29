@@ -2,11 +2,12 @@ from datetime import datetime
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from app.auth import get_utente_corrente
 from app.db import get_db
+from app.pdf_tracciabilita import genera_pdf_tracciabilita
 from app.routes_analisi import ricostruisci_analisi, ricostruisci_campionamenti
 from app.routes_esiti import ricostruisci_esiti
 from app.routes_lavorazioni import ricostruisci_lavorazioni
@@ -239,3 +240,28 @@ def tracciabilita_massa(
         "riepilogo_telemetria": riepilogo_tel,
         "telemetria": serie_tel,
     }
+
+
+@router.get("/{massa_id}/pdf")
+def esporta_pdf_tracciabilita(
+    massa_id: str,
+    utente: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    dati = tracciabilita_massa(
+        massa_id,
+        includi_telemetria=True,
+        limite_telemetria=5000,
+        _=utente,
+        conn=conn,
+    )
+    codice = dati["massa"]["codice_lotto"]
+    pdf_bytes = genera_pdf_tracciabilita(dati)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="tracciabilita_{codice}.pdf"'},
+    )
+
+
+    
