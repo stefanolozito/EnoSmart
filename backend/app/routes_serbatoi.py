@@ -2,7 +2,7 @@ from typing import Any
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth import get_utente_corrente, richiedi_ruolo
 from app.db import get_db, inserisci_evento, leggi_eventi_per_tipo
@@ -23,6 +23,13 @@ class CreaSerbatoioRequest(BaseModel):
     capacita_litri: float = Field(gt=0)
     materiale: str = Field(min_length=1, max_length=50)
     note: str | None = Field(default=None, max_length=255)
+
+    @field_validator("codice", "nome", "materiale")
+    @classmethod
+    def campo_non_vuoto(cls, valore: str) -> str:
+        if not valore.strip():
+            raise ValueError("Il campo non puo essere composto da soli spazi")
+        return valore
 
 
 class SerbatoioResponse(BaseModel):

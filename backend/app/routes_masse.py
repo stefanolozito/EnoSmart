@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth import get_utente_corrente, richiedi_ruolo
 from app.db import get_db, inserisci_eventi_atomici, leggi_eventi_per_tipo
@@ -29,6 +29,13 @@ class CreaMassaRequest(BaseModel):
     volume_litri: float = Field(gt=0)
     serbatoio_codice: str = Field(min_length=1, max_length=64)
     note: str | None = Field(default=None, max_length=255)
+
+    @field_validator("codice_lotto", "vitigno", "serbatoio_codice")
+    @classmethod
+    def campo_non_vuoto(cls, valore: str) -> str:
+        if not valore.strip():
+            raise ValueError("Il campo non puo essere composto da soli spazi")
+        return valore
 
 
 class MassaResponse(BaseModel):
