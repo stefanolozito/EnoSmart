@@ -4,10 +4,21 @@ import { listaMasse } from "../api/masse.js";
 import AnalisiForm from "./AnalisiForm.jsx";
 import RichiestaCampionamentoForm from "./RichiestaCampionamentoForm.jsx";
 
+const ETICHETTE_COLORE = {
+  ROSSO: "Rosso",
+  BIANCO: "Bianco",
+  ROSATO: "Rosato",
+};
+
+function coloreMassa(massa) {
+  const c = (massa?.colore || "ROSSO").toUpperCase();
+  return ETICHETTE_COLORE[c] ? c : "ROSSO";
+}
+
 export default function GestioneAnalisi({ solaLettura = false }) {
   const [campionamenti, setCampionamenti] = useState([]);
   const [analisi, setAnalisi] = useState([]);
-  const [masseAttive, setMasseAttive] = useState([]);
+  const [masse, setMasse] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState("");
   const [campionamentoAttivo, setCampionamentoAttivo] = useState(null);
@@ -18,20 +29,20 @@ export default function GestioneAnalisi({ solaLettura = false }) {
   const caricaDati = useCallback(async () => {
     setErrore("");
     try {
-      const [camp, anl, masse] = await Promise.all([
+      const [camp, anl, elencoMasse] = await Promise.all([
         listaCampionamenti(),
         listaAnalisi(),
-        solaLettura ? Promise.resolve([]) : listaMasse().catch(() => []),
+        listaMasse(true).catch(() => []),
       ]);
       setCampionamenti(camp);
       setAnalisi(anl);
-      setMasseAttive(masse);
+      setMasse(elencoMasse);
     } catch (err) {
       setErrore(err.message || "Errore nel caricamento delle analisi");
     } finally {
       setCaricamento(false);
     }
-  }, [solaLettura]);
+  }, []);
 
   useEffect(() => {
     caricaDati();
@@ -57,6 +68,29 @@ export default function GestioneAnalisi({ solaLettura = false }) {
     } catch (err) {
       setErrore(err.message || "Impossibile caricare lo storico");
     }
+  }
+
+  const masseAttive = masse.filter((m) => m.stato !== "CHIUSA");
+  const mappaMasse = new Map();
+  masse.forEach((m) => {
+    if (m.id) mappaMasse.set(m.id, m);
+    if (m.codice_lotto) mappaMasse.set(m.codice_lotto, m);
+  });
+
+  function renderInfoVino(massaId) {
+    const m = mappaMasse.get(massaId);
+    if (!m) return null;
+    const colore = coloreMassa(m);
+    return (
+      <>
+        {" - "}
+        {m.vitigno} ({m.annata}){" "}
+        <span className="wine-badge">
+          <span className={`wine-dot wine-dot-${colore.toLowerCase()}`} />
+          {ETICHETTE_COLORE[colore]}
+        </span>
+      </>
+    );
   }
 
   return (
@@ -92,6 +126,7 @@ export default function GestioneAnalisi({ solaLettura = false }) {
               <li key={c.id} className="enologo-row">
                 <div>
                   <strong>{c.id}</strong> - Lotto {c.massa_id}
+                  {renderInfoVino(c.massa_id)}
                   <div className="muted-text">
                     Serbatoio: {c.serbatoio_codice || "N/D"} |{" "}
                     {new Date(c.richiesto_il).toLocaleString("it-IT")}
@@ -131,6 +166,7 @@ export default function GestioneAnalisi({ solaLettura = false }) {
               <li key={a.id} className="enologo-row">
                 <div>
                   <strong>{a.id}</strong> - Lotto {a.massa_id} (v{a.versione})
+                  {renderInfoVino(a.massa_id)}
                   <div className="muted-text">
                     Alcol: {a.grado_alcolico}% | pH: {a.ph} | Acidità tot.:{" "}
                     {a.acidita_totale} g/L | Vol.: {a.acidita_volatile} g/L
