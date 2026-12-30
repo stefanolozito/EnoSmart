@@ -37,18 +37,29 @@ def _titolo_sezione(pdf: FPDF, testo: str) -> None:
     pdf.set_font("Helvetica", "", 9)
 
 
+def _timestamp_sec(valore: Any) -> float | None:
+    if isinstance(valore, datetime):
+        return valore.timestamp()
+    if isinstance(valore, str) and valore:
+        try:
+            return datetime.fromisoformat(valore.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    return None
+
+
 def _scrivi_anagrafica(pdf: FPDF, dati: dict[str, Any]) -> None:
     m = dati["massa"]
     pdf.set_font("Helvetica", "B", 15)
     pdf.set_text_color(107, 29, 42)
-    pdf.cell(0, 9, _testo(f"EnoSmart - Tracciabilita Lotto {m['codice_lotto']}"), new_x="LMARGIN", new_y="NEXT")
+    _riga(pdf, f"EnoSmart - Tracciabilita Lotto {m['codice_lotto']}", h=8)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(92, 99, 95)
     pdf.cell(0, 5, f"Generato il {datetime.now().strftime('%d/%m/%Y %H:%M')}", new_x="LMARGIN", new_y="NEXT")
     _titolo_sezione(pdf, "Dati del lotto")
     _riga(
         pdf,
-        f"Codice: {m['codice_lotto']} | Tipo: {m['tipo']} | Stato: {m['stato']}\n"
+        f"Codice: {m['codice_lotto']} | Tipo: {m['tipo']} | Colore: {m.get('colore', 'ROSSO')} | Stato: {m['stato']}\n"
         f"Vitigno: {m['vitigno']} ({m['annata']}) | Volume: {m['volume_litri']} L | "
         f"Serbatoio: {m.get('serbatoio_codice') or 'N/D'}",
         h=5,
@@ -90,15 +101,20 @@ def _disegna_grafico_serie(
 
     pdf.set_font("Helvetica", "", 7)
     pdf.set_text_color(92, 99, 95)
-    pdf.text(pdf.l_margin, y0 + 3, f"{v_max:.4g}")
-    pdf.text(pdf.l_margin, y0 + h, f"{v_min:.4g}")
+    fmt = "{:.4f}" if campo == "densita" else "{:.2f}"
+    pdf.text(pdf.l_margin, y0 + 3, fmt.format(v_max))
+    pdf.text(pdf.l_margin, y0 + h, fmt.format(v_min))
 
     span = (v_max - v_min) or 1.0
     n_tot = max(1, len(serie) - 1)
-    punti = [
-        (x0 + (i / n_tot) * w, y0 + h - ((valori_tutti[i] - v_min) / span) * (h - 2) - 1, i)
-        for i in indici
-    ]
+    ts_list = [_timestamp_sec(r["rilevato_il"]) for r in serie]
+    t_min, t_max = ts_list[0], ts_list[-1]
+    usa_tempo = t_min is not None and t_max is not None and t_max > t_min
+
+    punti = []
+    for i in indici:
+        frac = ((ts_list[i] - t_min) / (t_max - t_min)) if (usa_tempo and ts_list[i] is not None) else (i / n_tot)
+        punti.append((x0 + frac * w, y0 + h - ((valori_tutti[i] - v_min) / span) * (h - 2) - 1, i))
     pdf.set_draw_color(*colore)
     pdf.set_line_width(0.45)
     for (x1, y1, _), (x2, y2, _) in zip(punti, punti[1:]):
@@ -142,7 +158,7 @@ def _scrivi_telemetria_e_picchi(pdf: FPDF, dati: dict[str, Any]) -> None:
     pdf.set_font("Helvetica", "", 8.5)
     for r in top_temp:
         stato = " [FUORI SOGLIA]" if r.get("fuori_soglia") else ""
-        pdf.cell(0, 4.5, _testo(f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: {r['temperatura']} C (densita {r['densita']}){stato}"), new_x="LMARGIN", new_y="NEXT")
+        _riga(pdf, f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: {r['temperatura']} C (densita {r['densita']}){stato}", h=4.5)
 
     pdf.ln(1)
     pdf.set_font("Helvetica", "B", 9)
@@ -150,18 +166,20 @@ def _scrivi_telemetria_e_picchi(pdf: FPDF, dati: dict[str, Any]) -> None:
     pdf.set_font("Helvetica", "", 8.5)
     for r in top_dens:
         stato = " [FUORI SOGLIA]" if r.get("fuori_soglia") else ""
-        pdf.cell(0, 4.5, _testo(f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: densita {r['densita']} ({r['temperatura']} C){stato}"), new_x="LMARGIN", new_y="NEXT")
+        _riga(pdf, f"- {_formatta_data(r['rilevato_il'])} | {r['serbatoio_id']}: densita {r['densita']} ({r['temperatura']} C){stato}", h=4.5)
 
 
 def _scrivi_analisi_lavorazioni_esiti(pdf: FPDF, dati: dict[str, Any]) -> None:
     _titolo_sezione(pdf, f"Analisi di laboratorio ({len(dati.get('analisi') or [])})")
     for a in dati.get("analisi") or []:
+        stato = " [SUPERATA]" if a.get("superata") else ""
+        note = f" | Note: {a['note']}" if a.get("note") else ""
         _riga(
             pdf,
-            f"- {a['id']} (v{a['versione']}) {_formatta_data(a['rilevata_il'])} | "
+            f"- {a['id']} (v{a['versione']}){stato} {_formatta_data(a['rilevata_il'])} | "
             f"Alcol {a['grado_alcolico']}%, pH {a['ph']}, Ac. tot {a['acidita_totale']}, "
             f"Ac. vol {a['acidita_volatile']}, SO2 tot/lib {a['so2_totale']}/{a['so2_libera']}, "
-            f"Zuccheri {a['zuccheri_residui']}",
+            f"Zuccheri {a['zuccheri_residui']}{note}",
             h=4.5,
         )
     if not dati.get("analisi"):

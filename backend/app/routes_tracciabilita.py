@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 from typing import Any
 
 import psycopg
@@ -93,6 +94,7 @@ def _formatta_voce_timeline(
     mappa = {
         "MASSA_REGISTRATA": ("MASSA", f"Registrazione massa {ev['entita_id']} ({dati.get('tipo', '')})"),
         "MASSA_TRASFERITA": ("MASSA", f"Trasferimento su serbatoio {dati.get('serbatoio_destinazione', '')}"),
+        "MASSA_VOLUME_AGGIORNATO": ("MASSA", f"Volume residuo aggiornato ({dati.get('volume_litri', '')} L)"),
         "MASSA_CHIUSA": ("MASSA", f"Chiusura massa ({dati.get('tipo_esito', '')})"),
         "CAMPIONAMENTO_RICHIESTO": ("CAMPIONAMENTO", f"Richiesta campionamento {ev['entita_id']}"),
         "ANALISI_INSERITA": ("ANALISI", f"Analisi inserita {ev['entita_id']} (v{dati.get('versione', 1)})"),
@@ -255,7 +257,7 @@ def esporta_pdf_tracciabilita(
         _=utente,
         conn=conn,
     )
-    codice = dati["massa"]["codice_lotto"]
+    codice = re.sub(r"[^A-Za-z0-9._-]", "_", dati["massa"]["codice_lotto"])
     pdf_bytes = genera_pdf_tracciabilita(dati)
     return Response(
         content=pdf_bytes,
