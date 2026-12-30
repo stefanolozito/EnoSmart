@@ -1,4 +1,19 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+function risolviApiUrl() {
+  const configurato = (import.meta.env.VITE_API_URL || "").trim();
+  const host = typeof window !== "undefined" ? window.location.hostname : "localhost";
+  const porta = import.meta.env.VITE_BACKEND_PORT || "8000";
+  if (configurato) {
+    const isLocale = host === "localhost" || host === "127.0.0.1";
+    if (!isLocale && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(configurato)) {
+      return configurato.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${host}`);
+    }
+    return configurato;
+  }
+  const protocollo = typeof window !== "undefined" ? window.location.protocol : "http:";
+  return `${protocollo}//${host}:${porta}`;
+}
+
+export const API_URL = risolviApiUrl();
 const TOKEN_KEY = "enosmart_token";
 
 export function getToken() {

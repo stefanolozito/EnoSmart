@@ -1,6 +1,4 @@
-import { getToken, richiestaApi } from "./auth.js";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { API_URL, getToken, richiestaApi } from "./auth.js";
 
 export function listaLottiTracciabili(token = getToken()) {
   return richiestaApi("/tracciabilita", {
