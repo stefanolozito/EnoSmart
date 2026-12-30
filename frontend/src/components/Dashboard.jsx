@@ -1,28 +1,56 @@
 import { useEffect, useState } from "react";
+import { listaAnalisi, listaCampionamenti } from "../api/analisi.js";
 import { listaLavorazioni } from "../api/lavorazioni.js";
 import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi } from "../api/serbatoi.js";
 import { getAllarmiTelemetria, getTelemetriaRealtime } from "../api/telemetria.js";
 
+const ETICHETTE_COLORE = {
+  ROSSO: "Rosso",
+  BIANCO: "Bianco",
+  ROSATO: "Rosato",
+};
+
+function coloreMassa(massa) {
+  const c = (massa?.colore || "ROSSO").toUpperCase();
+  return ETICHETTE_COLORE[c] ? c : "ROSSO";
+}
+
+function trovaMassaSerbatoio(serbatoio, masse) {
+  return masse.find(
+    (m) =>
+      m.stato !== "CHIUSA" &&
+      ((serbatoio.massa_corrente_id &&
+        (m.id === serbatoio.massa_corrente_id ||
+          m.codice_lotto === serbatoio.massa_corrente_id)) ||
+        m.serbatoio_codice === serbatoio.codice)
+  );
+}
+
 function formattaDataOra(data) {
-  return data.toLocaleString("it-IT", {
+  const giorno = data.toLocaleDateString("it-IT", {
     weekday: "long",
     day: "2-digit",
     month: "long",
     year: "numeric",
+  });
+  const ora = data.toLocaleTimeString("it-IT", {
     hour: "2-digit",
     minute: "2-digit",
   });
+  return `${giorno} - ${ora}`;
 }
 
 function raggruppaVini(masse) {
   const gruppi = {};
   for (const m of masse) {
-    const chiave = `${m.tipo}-${m.vitigno}-${m.annata}`;
+    const colore = coloreMassa(m);
+    const chiave = `${m.tipo}-${colore}-${m.vitigno}-${m.annata}`;
     if (!gruppi[chiave]) {
       gruppi[chiave] = {
         chiave,
         tipo: m.tipo,
+        colore,
         vitigno: m.vitigno,
         annata: m.annata,
         lotti: 0,
@@ -42,6 +70,8 @@ export default function Dashboard({ onNaviga }) {
   const [telemetria, setTelemetria] = useState([]);
   const [allarmi, setAllarmi] = useState([]);
   const [lavorazioni, setLavorazioni] = useState([]);
+  const [campionamenti, setCampionamenti] = useState([]);
+  const [analisi, setAnalisi] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
 
   useEffect(() => {
@@ -51,18 +81,23 @@ export default function Dashboard({ onNaviga }) {
 
   useEffect(() => {
     async function caricaDashboard() {
-      const [resSerb, resMasse, resTel, resAllarmi, resLav] = await Promise.allSettled([
-        listaSerbatoi(),
-        listaMasse(),
-        getTelemetriaRealtime(),
-        getAllarmiTelemetria(10),
-        listaLavorazioni(),
-      ]);
+      const [resSerb, resMasse, resTel, resAllarmi, resLav, resCamp, resAnl] =
+        await Promise.allSettled([
+          listaSerbatoi(),
+          listaMasse(),
+          getTelemetriaRealtime(),
+          getAllarmiTelemetria(10),
+          listaLavorazioni(),
+          listaCampionamenti(),
+          listaAnalisi(),
+        ]);
       if (resSerb.status === "fulfilled") setSerbatoi(resSerb.value);
       if (resMasse.status === "fulfilled") setMasse(resMasse.value);
       if (resTel.status === "fulfilled") setTelemetria(resTel.value);
       if (resAllarmi.status === "fulfilled") setAllarmi(resAllarmi.value);
       if (resLav.status === "fulfilled") setLavorazioni(resLav.value);
+      if (resCamp.status === "fulfilled") setCampionamenti(resCamp.value);
+      if (resAnl.status === "fulfilled") setAnalisi(resAnl.value);
       setCaricamento(false);
     }
 
@@ -108,6 +143,8 @@ export default function Dashboard({ onNaviga }) {
                 const perc = s.capacita_litri
                   ? Math.min(100, Math.round((s.volume_corrente_litri / s.capacita_litri) * 100))
                   : 0;
+                const massa = trovaMassaSerbatoio(s, masse);
+                const classeColore = coloreMassa(massa).toLowerCase();
                 return (
                   <div key={s.codice} className="dash-tank-pill">
                     <div className="dash-tank-pill-head">
@@ -117,7 +154,10 @@ export default function Dashboard({ onNaviga }) {
                       </span>
                     </div>
                     <div className="dash-bar">
-                      <div className="dash-bar-fill" style={{ width: `${perc}%` }} />
+                      <div
+                        className={`dash-bar-fill dash-bar-fill-${classeColore}`}
+                        style={{ width: `${perc}%` }}
+                      />
                     </div>
                   </div>
                 );
@@ -193,6 +233,10 @@ export default function Dashboard({ onNaviga }) {
                     <span className="muted-text"> - {v.lotti} lotti</span>
                   </div>
                   <div className="enologo-actions">
+                    <span className="wine-badge">
+                      <span className={`wine-dot wine-dot-${v.colore.toLowerCase()}`} />
+                      {ETICHETTE_COLORE[v.colore]}
+                    </span>
                     <span className="badge badge-ok">{v.tipo}</span>
                     <span className="muted-text">{v.litri} L</span>
                   </div>
