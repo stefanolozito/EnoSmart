@@ -36,6 +36,7 @@ export default function GrigliaSerbatoi({
   masse = [],
   solaLettura = false,
   onRimuovi,
+  onSelezionaMassa,
 }) {
   return (
     <div className="serbatoi-grid">
@@ -47,11 +48,26 @@ export default function GrigliaSerbatoi({
         const massa = trovaMassa(s, masse);
         const colore = coloreMassa(massa);
         const classeColore = colore.toLowerCase();
+        const cliccabile = Boolean(massa && onSelezionaMassa);
 
         return (
           <article
             key={s.codice}
-            className={`tank-card tank-card-${s.stato.toLowerCase()}`}
+            className={`tank-card tank-card-${s.stato.toLowerCase()}${cliccabile ? " tank-card-clickable" : ""}`}
+            role={cliccabile ? "button" : undefined}
+            tabIndex={cliccabile ? 0 : undefined}
+            title={cliccabile ? "Apri scheda profilo vino" : undefined}
+            onClick={cliccabile ? () => onSelezionaMassa(massa) : undefined}
+            onKeyDown={
+              cliccabile
+                ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelezionaMassa(massa);
+                    }
+                  }
+                : undefined
+            }
           >
             <div className="tank-card-head">
               <strong>N° {s.codice}</strong>
@@ -101,7 +117,10 @@ export default function GrigliaSerbatoi({
                 className="btn-secondary"
                 type="button"
                 disabled={s.stato === "OCCUPATO"}
-                onClick={() => onRimuovi(s)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRimuovi(s);
+                }}
               >
                 Rimuovi
               </button>

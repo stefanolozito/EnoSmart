@@ -3,6 +3,7 @@ import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi, rimuoviSerbatoio } from "../api/serbatoi.js";
 import GrigliaSerbatoi from "./GrigliaSerbatoi.jsx";
 import NuovoSerbatoioForm from "./NuovoSerbatoioForm.jsx";
+import SchedaProfiloVino from "./SchedaProfiloVino.jsx";
 
 const FILTRI_INIZIALI = { ricerca: "", colore: "", tipo: "", annata: "", stato: "" };
 
@@ -29,6 +30,8 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
   const [vista, setVista] = useState("griglia");
   const [includiRimossi, setIncludiRimossi] = useState(false);
   const [filtri, setFiltri] = useState(FILTRI_INIZIALI);
+  const [massaSelezionataId, setMassaSelezionataId] = useState(null);
+  const [versione, setVersione] = useState(0);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState("");
 
@@ -42,7 +45,7 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
       })
       .catch((err) => setErrore(err.message || "Errore nel caricamento dei serbatoi"))
       .finally(() => setCaricamento(false));
-  }, [includiRimossi]);
+  }, [includiRimossi, versione]);
 
   function handleCreato(nuovo) {
     setSerbatoi((prev) => {
@@ -92,9 +95,21 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
     return true;
   });
 
+  const massaSelezionata = masse.find((m) => m.id === massaSelezionataId) || null;
+  const serbatoiLiberi = serbatoi.filter((s) => s.stato === "LIBERO");
+
   return (
     <div className="manager-stack">
       {!solaLettura && <NuovoSerbatoioForm onCreato={handleCreato} />}
+      {massaSelezionata && (
+        <SchedaProfiloVino
+          massa={massaSelezionata}
+          serbatoiLiberi={serbatoiLiberi}
+          puoLavorare={!solaLettura}
+          onChiudi={() => setMassaSelezionataId(null)}
+          onAggiornata={() => setVersione((v) => v + 1)}
+        />
+      )}
       <section className="panel-card">
         <div className="panel-header">
           <h2 className="panel-title">
@@ -169,42 +184,53 @@ export default function GestioneSerbatoi({ solaLettura = false }) {
             masse={masse}
             solaLettura={solaLettura}
             onRimuovi={handleRimuovi}
+            onSelezionaMassa={(m) => setMassaSelezionataId(m.id)}
           />
         )}
 
         {serbatoiFiltrati.length > 0 && vista === "elenco" && (
           <ul className="enologi-list">
-            {serbatoiFiltrati.map((s) => (
-              <li key={s.codice} className="enologo-row">
-                <div>
-                  <strong>{s.codice} - {s.nome}</strong>
-                  <div className="muted-text">
-                    {s.materiale} | {s.volume_corrente_litri} / {s.capacita_litri} L
-                    {s.massa_corrente_id ? ` | Massa: ${s.massa_corrente_id}` : ""}
+            {serbatoiFiltrati.map((s) => {
+              const massa = trovaMassaSerbatoio(s, masse);
+              return (
+                <li
+                  key={s.codice}
+                  className={massa ? "enologo-row row-clickable" : "enologo-row"}
+                  onClick={massa ? () => setMassaSelezionataId(massa.id) : undefined}
+                >
+                  <div>
+                    <strong>{s.codice} - {s.nome}</strong>
+                    <div className="muted-text">
+                      {s.materiale} | {s.volume_corrente_litri} / {s.capacita_litri} L
+                      {s.massa_corrente_id ? ` | Massa: ${s.massa_corrente_id}` : ""}
+                    </div>
+                    {s.note && <div className="muted-text">{s.note}</div>}
                   </div>
-                  {s.note && <div className="muted-text">{s.note}</div>}
-                </div>
 
-                <div className="enologo-actions">
-                  <span className={classeBadgeStato(s.stato)}>{s.stato}</span>
-                  {!solaLettura && s.stato !== "RIMOSSO" && (
-                    <button
-                      className="btn-secondary"
-                      type="button"
-                      disabled={s.stato === "OCCUPATO"}
-                      title={
-                        s.stato === "OCCUPATO"
-                          ? "Impossibile rimuovere un serbatoio occupato"
-                          : undefined
-                      }
-                      onClick={() => handleRimuovi(s)}
-                    >
-                      Rimuovi
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
+                  <div className="enologo-actions">
+                    <span className={classeBadgeStato(s.stato)}>{s.stato}</span>
+                    {!solaLettura && s.stato !== "RIMOSSO" && (
+                      <button
+                        className="btn-secondary"
+                        type="button"
+                        disabled={s.stato === "OCCUPATO"}
+                        title={
+                          s.stato === "OCCUPATO"
+                            ? "Impossibile rimuovere un serbatoio occupato"
+                            : undefined
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRimuovi(s);
+                        }}
+                      >
+                        Rimuovi
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
