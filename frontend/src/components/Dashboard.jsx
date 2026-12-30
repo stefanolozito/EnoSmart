@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listaLavorazioni } from "../api/lavorazioni.js";
 import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi } from "../api/serbatoi.js";
-import { getAllarmiAttivi, getTelemetriaRealtime } from "../api/telemetria.js";
+import { getAllarmiTelemetria, getTelemetriaRealtime } from "../api/telemetria.js";
 
 function formattaDataOra(data) {
   return data.toLocaleString("it-IT", {
@@ -30,7 +30,7 @@ function raggruppaVini(masse) {
       };
     }
     gruppi[chiave].lotti += 1;
-    gruppi[chiave].litri += Number(m.volume_litri || 0);
+    gruppi[chiave].litri = Math.round((gruppi[chiave].litri + Number(m.volume_litri || 0)) * 100) / 100;
   }
   return Object.values(gruppi).sort((a, b) => b.annata - a.annata);
 }
@@ -55,7 +55,7 @@ export default function Dashboard({ onNaviga }) {
         listaSerbatoi(),
         listaMasse(),
         getTelemetriaRealtime(),
-        getAllarmiAttivi(),
+        getAllarmiTelemetria(10),
         listaLavorazioni(),
       ]);
       if (resSerb.status === "fulfilled") setSerbatoi(resSerb.value);
