@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listaSerbatoi } from "../api/serbatoi.js";
 import { listaSoglie } from "../api/soglie.js";
 import { getStoricoTelemetria } from "../api/telemetria.js";
 import GraficoTelemetria from "./GraficoTelemetria.jsx";
 
-export default function StoricoTelemetria() {
+export default function StoricoTelemetria({ versioneSoglie = 0 }) {
   const [serbatoi, setSerbatoi] = useState([]);
   const [soglieMap, setSoglieMap] = useState({});
   const [serbatoio, setSerbatoio] = useState("");
@@ -12,29 +12,50 @@ export default function StoricoTelemetria() {
   const [letture, setLetture] = useState([]);
   const [caricamento, setCaricamento] = useState(false);
   const [errore, setErrore] = useState("");
+  const richiestaIdRef = useRef(0);
+
+  const caricaSoglie = useCallback(() => {
+    return listaSoglie()
+      .then((elenco) => {
+        setSoglieMap(Object.fromEntries(elenco.map((s) => [s.serbatoio_codice, s])));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
-    Promise.all([listaSerbatoi(), listaSoglie().catch(() => [])])
-      .then(([elencoSerb, elencoSoglie]) => {
+    listaSerbatoi()
+      .then((elencoSerb) => {
         setSerbatoi(elencoSerb);
-        setSoglieMap(Object.fromEntries(elencoSoglie.map((s) => [s.serbatoio_codice, s])));
         if (elencoSerb.length > 0) setSerbatoio(elencoSerb[0].codice);
       })
       .catch((err) => setErrore(err.message || "Errore nel caricamento serbatoi"));
   }, []);
 
+  useEffect(() => {
+    caricaSoglie();
+  }, [caricaSoglie, versioneSoglie]);
+
   const caricaStorico = useCallback(async () => {
     if (!serbatoio) return;
+    const reqId = richiestaIdRef.current + 1;
+    richiestaIdRef.current = reqId;
     setErrore("");
     setCaricamento(true);
     try {
-      setLetture(await getStoricoTelemetria(serbatoio, { limite }));
+      const [dati] = await Promise.all([
+        getStoricoTelemetria(serbatoio, { limite }),
+        caricaSoglie(),
+      ]);
+      if (richiestaIdRef.current === reqId) setLetture(dati);
     } catch (err) {
-      setErrore(err.message || "Errore nel caricamento dello storico telemetrico");
+      if (richiestaIdRef.current === reqId) {
+        setLetture([]);
+        setErrore(err.message || "Errore nel caricamento dello storico telemetrico");
+      }
     } finally {
-      setCaricamento(false);
+      if (richiestaIdRef.current === reqId) setCaricamento(false);
     }
-  }, [serbatoio, limite]);
+  }, [serbatoio, limite, caricaSoglie]);
 
   useEffect(() => {
     caricaStorico();

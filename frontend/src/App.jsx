@@ -24,6 +24,7 @@ export default function App() {
   const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
   const [sezione, setSezione] = useState("dashboard");
   const [allarmiGlobali, setAllarmiGlobali] = useState([]);
+  const [versioneSoglie, setVersioneSoglie] = useState(0);
 
   useEffect(() => {
     const token = getToken();
@@ -143,8 +144,10 @@ export default function App() {
             {sezione === "fermentazione" && (
               <>
                 <MonitoraggioRealtime />
-                <StoricoTelemetria />
-                <GestioneSoglie />
+                <StoricoTelemetria versioneSoglie={versioneSoglie} />
+                <GestioneSoglie
+                  onSoglieAggiornate={() => setVersioneSoglie((v) => v + 1)}
+                />
               </>
             )}
             {sezione === "analisi" && (
