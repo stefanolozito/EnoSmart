@@ -3,6 +3,17 @@ import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi } from "../api/serbatoi.js";
 import NuovaMassaForm from "./NuovaMassaForm.jsx";
 
+const ETICHETTE_COLORE = {
+  ROSSO: "Rosso",
+  BIANCO: "Bianco",
+  ROSATO: "Rosato",
+};
+
+function coloreMassa(massa) {
+  const c = (massa?.colore || "ROSSO").toUpperCase();
+  return ETICHETTE_COLORE[c] ? c : "ROSSO";
+}
+
 export default function GestioneMasse({ puoCreare = false }) {
   const [masse, setMasse] = useState([]);
   const [serbatoiLiberi, setSerbatoiLiberi] = useState([]);
@@ -59,24 +70,31 @@ export default function GestioneMasse({ puoCreare = false }) {
 
         {masse.length > 0 && (
           <ul className="enologi-list">
-            {masse.map((m) => (
-              <li key={m.id || m.codice_lotto} className="enologo-row">
-                <div>
-                  <strong>{m.codice_lotto}</strong> - {m.vitigno} ({m.annata})
-                  <div className="muted-text">
-                    Serbatoio: {m.serbatoio_codice || "N/D"} | Volume: {m.volume_litri} L
+            {masse.map((m) => {
+              const colore = coloreMassa(m);
+              return (
+                <li key={m.id || m.codice_lotto} className="enologo-row">
+                  <div>
+                    <strong>{m.codice_lotto}</strong> - {m.vitigno} ({m.annata})
+                    <div className="muted-text">
+                      Serbatoio: {m.serbatoio_codice || "N/D"} | Volume: {m.volume_litri} L
+                    </div>
                   </div>
-                </div>
-                <div className="enologo-actions">
-                  <span className="badge badge-ok">{m.tipo}</span>
-                  {m.stato && (
-                    <span className={m.stato === "CHIUSA" ? "badge badge-off" : "badge badge-ok"}>
-                      {m.stato}
+                  <div className="enologo-actions">
+                    <span className="wine-badge">
+                      <span className={`wine-dot wine-dot-${colore.toLowerCase()}`} />
+                      {ETICHETTE_COLORE[colore]}
                     </span>
-                  )}
-                </div>
-              </li>
-            ))}
+                    <span className="badge badge-ok">{m.tipo}</span>
+                    {m.stato && (
+                      <span className={m.stato === "CHIUSA" ? "badge badge-off" : "badge badge-ok"}>
+                        {m.stato}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
