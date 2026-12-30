@@ -13,6 +13,7 @@ router = APIRouter(prefix="/masse", tags=["masse"])
 TIPI_EVENTO_MASSA = (
     "MASSA_REGISTRATA",
     "MASSA_TRASFERITA",
+    "MASSA_VOLUME_AGGIORNATO",
     "MASSA_CHIUSA",
 )
 
@@ -49,7 +50,7 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
 
         if tipo == "MASSA_REGISTRATA":
             # imposta uno stato iniziale se la massa non è stata trasferita o chiusa
-            stato_iniziale = (
+            stato_default = (
                 "IN_FERMENTAZIONE" if dati["tipo"] == "MOSTO" else "IN_STOCCAGGIO"
             )
             masse[codice] = {
@@ -60,7 +61,7 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
                 "annata": int(dati["annata"]),
                 "volume_litri": float(dati["volume_litri"]),
                 "serbatoio_codice": dati.get("serbatoio_codice"),
-                "stato": stato_iniziale,
+                "stato": dati.get("stato") or stato_default,
                 "note": dati.get("note"),
             }
             # specifica il codice serbatoio di destinazione se la massa è stata trasferita
@@ -70,6 +71,8 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
                 masse[codice]["volume_litri"] = float(dati["volume_litri"])
             if "stato" in dati:
                 masse[codice]["stato"] = dati["stato"]
+        elif tipo == "MASSA_VOLUME_AGGIORNATO" and codice in masse:
+            masse[codice]["volume_litri"] = float(dati["volume_litri"])
         elif tipo == "MASSA_CHIUSA" and codice in masse:
             masse[codice]["stato"] = "CHIUSA"
             masse[codice]["serbatoio_codice"] = None
