@@ -8,6 +8,8 @@ const TIPI_LAVORAZIONE = [
   { valore: "GENERICA", label: "Lavorazione generica" },
 ];
 
+const UNITA_MISURA_STANDARD = "g/hL";
+
 const STATO_INIZIALE = {
   tipo: "TRAVASO",
   massa_id: "",
@@ -16,14 +18,22 @@ const STATO_INIZIALE = {
   nuovo_stato_massa: "",
   prodotto: "",
   quantita: "",
-  unita_misura: "",
+  unita_misura: UNITA_MISURA_STANDARD,
   descrizione: "",
   note: "",
 };
 
-export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], onCreata }) {
+export default function NuovaLavorazioneForm({
+  masse = [],
+  serbatoiLiberi = [],
+  massaPreselezionata = "",
+  onCreata,
+}) {
   const [aperto, setAperto] = useState(false);
-  const [form, setForm] = useState(STATO_INIZIALE);
+  const [form, setForm] = useState(() => ({
+    ...STATO_INIZIALE,
+    massa_id: massaPreselezionata,
+  }));
   const [errore, setErrore] = useState("");
   const [caricamento, setCaricamento] = useState(false);
 
@@ -72,7 +82,7 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
     if (form.tipo === "AGGIUNTA_PRODOTTO") {
       payload.prodotto = form.prodotto.trim();
       payload.quantita = Number(form.quantita);
-      payload.unita_misura = form.unita_misura.trim();
+      payload.unita_misura = form.unita_misura.trim() || UNITA_MISURA_STANDARD;
     }
     if (form.tipo === "GENERICA") {
       payload.descrizione = form.descrizione.trim();
@@ -81,7 +91,7 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
     setCaricamento(true);
     try {
       const nuova = await registraLavorazione(payload);
-      setForm(STATO_INIZIALE);
+      setForm({ ...STATO_INIZIALE, massa_id: massaPreselezionata });
       setAperto(false);
       onCreata?.(nuova);
     } catch (err) {
@@ -208,7 +218,9 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
                 />
               </div>
               <div className="form-field">
-                <label htmlFor="lav-quantita">Quantita</label>
+                <label htmlFor="lav-quantita">
+                  Quantità ({form.unita_misura.trim() || UNITA_MISURA_STANDARD})
+                </label>
                 <input
                   id="lav-quantita"
                   type="number"
@@ -220,12 +232,12 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
                 />
               </div>
               <div className="form-field">
-                <label htmlFor="lav-unita">Unita di misura</label>
+                <label htmlFor="lav-unita">Unità di misura (standard: g/hL)</label>
                 <input
                   id="lav-unita"
                   type="text"
                   maxLength={20}
-                  placeholder="Es. g/hL, kg, L"
+                  placeholder="g/hL"
                   value={form.unita_misura}
                   onChange={(e) => aggiornaCampo("unita_misura", e.target.value)}
                   required
