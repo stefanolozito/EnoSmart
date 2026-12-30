@@ -703,3 +703,70 @@ body {
   color: var(--muted);
   font-size: 0.88rem;
 }
+
+.tank-fill-rosso {
+  background: linear-gradient(180deg, #8e2438 0%, #6b1d2a 100%);
+}
+
+.tank-fill-bianco {
+  background: linear-gradient(180deg, #edd88a 0%, #c9a227 100%);
+}
+
+.tank-fill-rosato {
+  background: linear-gradient(180deg, #f3a6a6 0%, #d46a74 100%);
+}
+
+.dash-bar-fill-rosso {
+  background: #6b1d2a;
+}
+
+.dash-bar-fill-bianco {
+  background: #c9a227;
+}
+
+.dash-bar-fill-rosato {
+  background: #d46a74;
+}
+
+.wine-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.wine-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.wine-dot-rosso {
+  background: #7c1d2e;
+}
+
+.wine-dot-bianco {
+  background: #d4b038;
+  border: 1px solid #b5911f;
+}
+
+.wine-dot-rosato {
+  background: #e07b84;
+}
+
+.tank-wine-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.15rem 0;
+}
