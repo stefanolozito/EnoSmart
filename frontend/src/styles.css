@@ -791,3 +791,40 @@ body {
 .filter-bar input {
   flex: 1 1 200px;
 }
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.profile-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.profile-section-title {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.tank-card-clickable,
+.row-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tank-card-clickable:hover {
+  border-color: var(--accent);
+}
+
+.row-clickable:hover {
+  background-color: var(--bg);
+}
+
