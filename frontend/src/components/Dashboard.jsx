@@ -107,6 +107,7 @@ export default function Dashboard({ onNaviga }) {
   }, []);
 
   const riepilogoVini = raggruppaVini(masse);
+  const campionamentiInAttesa = campionamenti.filter((c) => c.stato === "RICHIESTO");
 
   function gestisciTastiera(event, sezione) {
     if (event.key === "Enter" || event.key === " ") {
@@ -283,7 +284,50 @@ export default function Dashboard({ onNaviga }) {
             </ul>
           )}
         </section>
+
+        <section
+          className="panel-card dash-card dash-card-clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => onNaviga?.("analisi")}
+          onKeyDown={(e) => gestisciTastiera(e, "analisi")}
+        >
+          <div className="panel-header">
+            <h3 className="panel-title">Analisi ({analisi.length})</h3>
+            <span className="muted-text">Apri sezione</span>
+          </div>
+          <div className="dash-subbox">
+            <div className="panel-header" style={{ marginBottom: 0 }}>
+              <strong>Campionamenti in attesa</strong>
+              <span
+                className={
+                  campionamentiInAttesa.length > 0 ? "badge badge-warn" : "badge badge-ok"
+                }
+              >
+                {campionamentiInAttesa.length}
+              </span>
+            </div>
+          </div>
+          {analisi.length === 0 ? (
+            <p className="muted-text">Nessuna analisi registrata.</p>
+          ) : (
+            <ul className="dash-list">
+              {analisi.slice(0, 5).map((a) => (
+                <li key={a.id} className="dash-list-row">
+                  <div>
+                    <strong>{a.massa_id}</strong>
+                    <span className="muted-text">
+                      {" "} - Alcol {a.grado_alcolico}% | pH {a.ph}
+                    </span>
+                  </div>
+                  <span className="badge badge-ok">v{a.versione}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );
 }
+
