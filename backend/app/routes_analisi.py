@@ -52,13 +52,21 @@ class InserisciAnalisiRequest(ParametriAnalisi):
     campionamento_id: str = Field(min_length=1, max_length=64)
 
 
-class AnalisiResponse(ParametriAnalisi):
+class AnalisiResponse(BaseModel):
     id: str
     campionamento_id: str
     massa_id: str
     versione: int
     superata: bool = False
     aggiornamento_di_id: str | None = None
+    grado_alcolico: float
+    acidita_totale: float
+    acidita_volatile: float
+    ph: float
+    so2_totale: float
+    so2_libera: float
+    zuccheri_residui: float
+    note: str | None = None
     rilevata_il: datetime
     utente_id: int | None = None
 
