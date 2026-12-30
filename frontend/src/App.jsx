@@ -107,11 +107,18 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div>
-          <h1 className="auth-title">EnoSmart</h1>
-          <p className="muted-text">
-            {utente.ruolo === "MANAGER" ? "Area Manager" : "Area Enologo"}
-          </p>
+        <div className="brand-header">
+          <img
+            src="/logo-enosmart.png"
+            alt="Logo EnoSmart"
+            className="brand-logo"
+          />
+          <div>
+            <h1 className="auth-title">EnoSmart</h1>
+            <p className="muted-text" style={{ margin: 0 }}>
+              {utente.ruolo === "MANAGER" ? "Area Manager" : "Area Enologo"}
+            </p>
+          </div>
         </div>
         <div className="topbar-actions">
           {!utente.cambio_password_richiesto && (

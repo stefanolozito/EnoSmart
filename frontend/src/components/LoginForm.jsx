@@ -23,7 +23,14 @@ export default function LoginForm({ onLoginSuccess }) {
 
   return (
     <section className="auth-card">
-      <h1 className="auth-title">EnoSmart</h1>
+      <div className="brand-header" style={{ marginBottom: "0.35rem" }}>
+        <img
+          src="/logo-enosmart.png"
+          alt="Logo EnoSmart"
+          className="brand-logo brand-logo-login"
+        />
+        <h1 className="auth-title" style={{ margin: 0 }}>EnoSmart</h1>
+      </div>
       <p className="auth-subtitle">Accedi alla piattaforma gestionale di cantina</p>
       <form onSubmit={handleSubmit}>
         <div className="form-field">
