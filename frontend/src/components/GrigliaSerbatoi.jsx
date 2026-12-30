@@ -1,3 +1,9 @@
+const ETICHETTE_COLORE = {
+  ROSSO: "Rosso",
+  BIANCO: "Bianco",
+  ROSATO: "Rosato",
+};
+
 function calcolaPercentuale(volume, capacita) {
   if (!capacita || capacita <= 0) return 0;
   return Math.min(100, Math.max(0, Math.round((volume / capacita) * 100)));
@@ -9,11 +15,19 @@ function classeStato(stato) {
   return "badge badge-off";
 }
 
+function coloreMassa(massa) {
+  const c = (massa?.colore || "ROSSO").toUpperCase();
+  return ETICHETTE_COLORE[c] ? c : "ROSSO";
+}
+
 function trovaMassa(serbatoio, masse) {
   return masse.find(
     (m) =>
-      (serbatoio.massa_corrente_id && m.id === serbatoio.massa_corrente_id) ||
-      m.serbatoio_codice === serbatoio.codice
+      m.stato !== "CHIUSA" &&
+      ((serbatoio.massa_corrente_id &&
+        (m.id === serbatoio.massa_corrente_id ||
+          m.codice_lotto === serbatoio.massa_corrente_id)) ||
+        m.serbatoio_codice === serbatoio.codice)
   );
 }
 
@@ -31,6 +45,8 @@ export default function GrigliaSerbatoi({
           s.capacita_litri
         );
         const massa = trovaMassa(s, masse);
+        const colore = coloreMassa(massa);
+        const classeColore = colore.toLowerCase();
 
         return (
           <article
@@ -45,7 +61,10 @@ export default function GrigliaSerbatoi({
             <div className="tank-visual" aria-label={`Riempimento ${percentuale}%`}>
               <div className="tank-cap" />
               <div className="tank-body">
-                <div className="tank-fill" style={{ height: `${percentuale}%` }} />
+                <div
+                  className={`tank-fill tank-fill-${classeColore}`}
+                  style={{ height: `${percentuale}%` }}
+                />
                 <span className="tank-percent">{percentuale}%</span>
               </div>
             </div>
@@ -53,9 +72,19 @@ export default function GrigliaSerbatoi({
             <div className="tank-info">
               <div className="tank-name">{s.nome}</div>
               {massa ? (
-                <div className="tank-wine">
-                  <strong>{massa.vitigno}</strong> ({massa.annata})
-                </div>
+                <>
+                  <div className="tank-wine">
+                    <strong>{massa.vitigno}</strong> ({massa.annata})
+                  </div>
+                  <div className="muted-text">Lotto: {massa.codice_lotto}</div>
+                  <div className="tank-wine-meta">
+                    <span className="badge badge-ok">{massa.tipo}</span>
+                    <span className="wine-badge">
+                      <span className={`wine-dot wine-dot-${classeColore}`} />
+                      {ETICHETTE_COLORE[colore]}
+                    </span>
+                  </div>
+                </>
               ) : (
                 <div className="muted-text">
                   {s.massa_corrente_id ? `Lotto: ${s.massa_corrente_id}` : "Nessun vino"}
