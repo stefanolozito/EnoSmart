@@ -138,6 +138,9 @@ export default function GestioneAnalisi({ solaLettura = false }) {
                   <div className="muted-text">
                     SO2 tot.: {a.so2_totale} mg/L | SO2 lib.: {a.so2_libera} mg/L |
                     Zuccheri: {a.zuccheri_residui} g/L
+                    {a.rilevata_il
+                      ? ` | ${new Date(a.rilevata_il).toLocaleString("it-IT")}`
+                      : ""}
                   </div>
                   {a.note && <div className="muted-text">{a.note}</div>}
                 </div>
@@ -173,9 +176,17 @@ export default function GestioneAnalisi({ solaLettura = false }) {
             <ul className="enologi-list">
               {storicoVersioni.map((v) => (
                 <li key={v.id} className="enologo-row">
-                  <div className="muted-text">
-                    <strong>v{v.versione}</strong> ({v.id}) - Alcol {v.grado_alcolico}% | pH{" "}
-                    {v.ph} | Acidità vol. {v.acidita_volatile} g/L | SO2 tot. {v.so2_totale} mg/L
+                  <div>
+                    <strong>v{v.versione}</strong> ({v.id})
+                    <div className="muted-text">
+                      Alcol: {v.grado_alcolico}% | pH: {v.ph} | Acidità tot.:{" "}
+                      {v.acidita_totale} g/L | Vol.: {v.acidita_volatile} g/L
+                    </div>
+                    <div className="muted-text">
+                      SO2 tot.: {v.so2_totale} mg/L | SO2 lib.: {v.so2_libera} mg/L |
+                      Zuccheri: {v.zuccheri_residui} g/L
+                    </div>
+                    {v.note && <div className="muted-text">{v.note}</div>}
                   </div>
                   <span className="muted-text">
                     {new Date(v.rilevata_il).toLocaleString("it-IT")}

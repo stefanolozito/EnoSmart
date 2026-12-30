@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.auth import get_utente_corrente, richiedi_ruolo
 from app.db import get_db, inserisci_evento, leggi_eventi_per_tipo
@@ -40,6 +40,12 @@ class ParametriAnalisi(BaseModel):
     so2_libera: float = Field(ge=0.0, le=200.0)
     zuccheri_residui: float = Field(ge=0.0, le=400.0)
     note: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def verifica_coerenza_chimica(self):
+        if self.so2_libera > self.so2_totale:
+            raise ValueError("so2_libera non puo superare so2_totale")
+        return self
 
 
 class InserisciAnalisiRequest(ParametriAnalisi):
@@ -207,6 +213,9 @@ def inserisci_analisi(
                 raise HTTPException(status_code=404, detail="Campionamento non trovato")
             if campionamento["stato"] == "ANALIZZATO":
                 raise HTTPException(status_code=409, detail="Analisi gia inserita per questo campionamento")
+            massa = ricostruisci_masse(cur).get(campionamento["massa_id"])
+            if massa and massa["stato"] == "CHIUSA":
+                raise HTTPException(status_code=409, detail="Impossibile inserire analisi per una massa chiusa")
 
             payload = {
                 "campionamento_id": camp_id,
@@ -250,6 +259,9 @@ def aggiorna_analisi(
                 raise HTTPException(status_code=404, detail="Analisi non trovata")
             if precedente["superata"]:
                 raise HTTPException(status_code=409, detail="Esiste gia un aggiornamento piu recente")
+            massa = ricostruisci_masse(cur).get(precedente["massa_id"])
+            if massa and massa["stato"] == "CHIUSA":
+                raise HTTPException(status_code=409, detail="Impossibile aggiornare analisi per una massa chiusa")
 
             payload = {
                 "campionamento_id": precedente["campionamento_id"],
