@@ -27,8 +27,22 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
   const [errore, setErrore] = useState("");
   const [caricamento, setCaricamento] = useState(false);
 
+  const massaSelezionata = masse.find((m) => m.id === form.massa_id) || null;
+  const puoCambiareStato =
+    form.tipo === "TRAVASO" && massaSelezionata?.stato !== "IN_STOCCAGGIO";
+
   function aggiornaCampo(campo, valore) {
-    setForm((prev) => ({ ...prev, [campo]: valore }));
+    setForm((prev) => {
+      const next = { ...prev, [campo]: valore };
+      if (campo === "massa_id" || campo === "tipo") {
+        next.nuovo_stato_massa = "";
+      }
+      if (campo === "tipo" && valore !== "TRAVASO" && valore !== "FILTRAGGIO") {
+        next.serbatoio_destinazione = "";
+        next.volume_litri = "";
+      }
+      return next;
+    });
   }
 
   async function handleSubmit(event) {
@@ -45,8 +59,14 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
       if (form.volume_litri !== "") {
         payload.volume_litri = Number(form.volume_litri);
       }
-      if (form.nuovo_stato_massa) {
+      if (puoCambiareStato && form.nuovo_stato_massa) {
         payload.nuovo_stato_massa = form.nuovo_stato_massa;
+      }
+    }
+    if (form.tipo === "FILTRAGGIO" && form.serbatoio_destinazione) {
+      payload.serbatoio_destinazione = form.serbatoio_destinazione;
+      if (form.volume_litri !== "") {
+        payload.volume_litri = Number(form.volume_litri);
       }
     }
     if (form.tipo === "AGGIUNTA_PRODOTTO") {
@@ -106,24 +126,32 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
                 <option value="">Seleziona una massa</option>
                 {masse.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
+                    {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"} - {m.volume_litri} L)
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {form.tipo === "TRAVASO" && (
+          {(form.tipo === "TRAVASO" || form.tipo === "FILTRAGGIO") && (
             <div className="form-grid">
               <div className="form-field">
-                <label htmlFor="lav-dest">Serbatoio destinazione</label>
+                <label htmlFor="lav-dest">
+                  {form.tipo === "TRAVASO"
+                    ? "Serbatoio destinazione"
+                    : "Serbatoio destinazione (opzionale)"}
+                </label>
                 <select
                   id="lav-dest"
                   value={form.serbatoio_destinazione}
                   onChange={(e) => aggiornaCampo("serbatoio_destinazione", e.target.value)}
-                  required
+                  required={form.tipo === "TRAVASO"}
                 >
-                  <option value="">Seleziona serbatoio libero</option>
+                  <option value="">
+                    {form.tipo === "TRAVASO"
+                      ? "Seleziona serbatoio libero"
+                      : "Stesso serbatoio (nessuno spostamento)"}
+                  </option>
                   {serbatoiLiberi.map((s) => (
                     <option key={s.codice} value={s.codice}>
                       {s.codice} - {s.nome} ({s.capacita_litri} L)
@@ -131,30 +159,38 @@ export default function NuovaLavorazioneForm({ masse = [], serbatoiLiberi = [], 
                   ))}
                 </select>
               </div>
-              <div className="form-field">
-                <label htmlFor="lav-vol">Volume travaso (litri, opzionale)</label>
-                <input
-                  id="lav-vol"
-                  type="number"
-                  min={0.1}
-                  step="any"
-                  placeholder="Vuoto = intero volume massa"
-                  value={form.volume_litri}
-                  onChange={(e) => aggiornaCampo("volume_litri", e.target.value)}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="lav-stato">Nuovo stato massa (opzionale)</label>
-                <select
-                  id="lav-stato"
-                  value={form.nuovo_stato_massa}
-                  onChange={(e) => aggiornaCampo("nuovo_stato_massa", e.target.value)}
-                >
-                  <option value="">Mantieni stato attuale</option>
-                  <option value="IN_FERMENTAZIONE">In fermentazione</option>
-                  <option value="IN_STOCCAGGIO">In stoccaggio</option>
-                </select>
-              </div>
+              {(form.tipo === "TRAVASO" || form.serbatoio_destinazione) && (
+                <div className="form-field">
+                  <label htmlFor="lav-vol">Volume da trasferire (litri, opzionale)</label>
+                  <input
+                    id="lav-vol"
+                    type="number"
+                    min={0.1}
+                    max={massaSelezionata?.volume_litri || undefined}
+                    step="any"
+                    placeholder={
+                      massaSelezionata
+                        ? `Vuoto = tutto (${massaSelezionata.volume_litri} L)`
+                        : "Vuoto = intero volume massa"
+                    }
+                    value={form.volume_litri}
+                    onChange={(e) => aggiornaCampo("volume_litri", e.target.value)}
+                  />
+                </div>
+              )}
+              {puoCambiareStato && (
+                <div className="form-field">
+                  <label htmlFor="lav-stato">Nuovo stato massa (opzionale)</label>
+                  <select
+                    id="lav-stato"
+                    value={form.nuovo_stato_massa}
+                    onChange={(e) => aggiornaCampo("nuovo_stato_massa", e.target.value)}
+                  >
+                    <option value="">Mantieni stato attuale</option>
+                    <option value="IN_STOCCAGGIO">In stoccaggio</option>
+                  </select>
+                </div>
+              )}
             </div>
           )}
 
