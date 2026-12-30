@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listaMasse } from "../api/masse.js";
 import { listaSerbatoi } from "../api/serbatoi.js";
 import NuovaMassaForm from "./NuovaMassaForm.jsx";
+import SchedaProfiloVino from "./SchedaProfiloVino.jsx";
 
 const ETICHETTE_COLORE = {
   ROSSO: "Rosso",
@@ -20,6 +21,7 @@ export default function GestioneMasse({ puoCreare = false }) {
   const [masse, setMasse] = useState([]);
   const [serbatoiLiberi, setSerbatoiLiberi] = useState([]);
   const [filtri, setFiltri] = useState(FILTRI_INIZIALI);
+  const [massaSelezionataId, setMassaSelezionataId] = useState(null);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState("");
 
@@ -68,10 +70,22 @@ export default function GestioneMasse({ puoCreare = false }) {
     return true;
   });
 
+  const massaSelezionata =
+    masse.find((m) => (m.id || m.codice_lotto) === massaSelezionataId) || null;
+
   return (
     <div className="manager-stack">
       {puoCreare && (
         <NuovaMassaForm serbatoiLiberi={serbatoiLiberi} onCreata={handleCreata} />
+      )}
+      {massaSelezionata && (
+        <SchedaProfiloVino
+          massa={massaSelezionata}
+          serbatoiLiberi={serbatoiLiberi}
+          puoLavorare={puoCreare}
+          onChiudi={() => setMassaSelezionataId(null)}
+          onAggiornata={caricaDati}
+        />
       )}
 
       <section className="panel-card">
@@ -131,8 +145,22 @@ export default function GestioneMasse({ puoCreare = false }) {
           <ul className="enologi-list">
             {masseFiltrate.map((m) => {
               const colore = coloreMassa(m);
+              const chiave = m.id || m.codice_lotto;
               return (
-                <li key={m.id || m.codice_lotto} className="enologo-row">
+                <li
+                  key={chiave}
+                  className="enologo-row row-clickable"
+                  role="button"
+                  tabIndex={0}
+                  title="Apri scheda profilo vino"
+                  onClick={() => setMassaSelezionataId(chiave)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setMassaSelezionataId(chiave);
+                    }
+                  }}
+                >
                   <div>
                     <strong>{m.codice_lotto}</strong> - {m.vitigno} ({m.annata})
                     <div className="muted-text">
