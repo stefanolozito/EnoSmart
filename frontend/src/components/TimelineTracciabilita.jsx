@@ -3,6 +3,7 @@ import { useState } from "react";
 const ETICHETTE_EVENTO = {
   MASSA_REGISTRATA: "Registrazione massa",
   MASSA_TRASFERITA: "Trasferimento massa",
+  MASSA_VOLUME_AGGIORNATO: "Aggiornamento volume massa",
   MASSA_CHIUSA: "Chiusura massa",
   LAVORAZIONE_REGISTRATA: "Lavorazione",
   CAMPIONAMENTO_RICHIESTO: "Campionamento richiesto",
@@ -10,6 +11,7 @@ const ETICHETTE_EVENTO = {
   ANALISI_AGGIORNATA: "Aggiornamento analisi",
   ESITO_REGISTRATO: "Esito finale",
   SOGLIE_CONFIGURATE: "Soglie configurate",
+  ALLARME_TELEMETRIA: "Allarme telemetria",
 };
 
 function categoriaEvento(ev) {
@@ -28,14 +30,35 @@ function riassumiDettagli(ev) {
   const d = (ev.dettagli && typeof ev.dettagli === "object" ? ev.dettagli : ev.dati) || {};
   const parti = [];
   if (d.tipo) parti.push(d.tipo);
+  if (d.colore) parti.push(d.colore);
   if (d.vitigno) parti.push(`${d.vitigno}${d.annata ? ` (${d.annata})` : ""}`);
   if (d.serbatoio_codice) parti.push(`Serbatoio ${d.serbatoio_codice}`);
-  if (d.serbatoio_origine || d.serbatoio_destinazione) {
-    parti.push(`${d.serbatoio_origine || "N/D"} -> ${d.serbatoio_destinazione || "N/D"}`);
+  if (d.serbatoio_origine && d.serbatoio_destinazione) {
+    parti.push(`${d.serbatoio_origine} -> ${d.serbatoio_destinazione}`);
+  } else if (d.serbatoio_destinazione) {
+    parti.push(`Destinazione ${d.serbatoio_destinazione}`);
   }
-  if (d.volume_litri) parti.push(`${d.volume_litri} L`);
+  if (d.volume_totale_litri !== undefined && d.volume_totale_litri !== null) {
+    parti.push(`${d.volume_totale_litri} L`);
+  } else if (d.volume_litri !== undefined && d.volume_litri !== null) {
+    parti.push(`${d.volume_litri} L`);
+  }
+  if (d.nuova_massa_id) parti.push(`Nuovo lotto ${d.nuova_massa_id}`);
   if (d.prodotto) parti.push(`${d.prodotto} (${d.quantita || ""} ${d.unita_misura || ""})`.trim());
-  if (d.grado_alcolico !== undefined) parti.push(`Alcol ${d.grado_alcolico}%, pH ${d.ph}`);
+  if (d.grado_alcolico !== undefined) {
+    parti.push(
+      `Alcol ${d.grado_alcolico}% | pH ${d.ph} | Ac. tot. ${d.acidita_totale} g/L | ` +
+        `Ac. vol. ${d.acidita_volatile} g/L | SO2 tot/lib ${d.so2_totale}/${d.so2_libera} mg/L | ` +
+        `Zuccheri ${d.zuccheri_residui} g/L`
+    );
+  }
+  if (Array.isArray(d.anomalie)) {
+    if (d.temperatura !== undefined) parti.push(`${d.temperatura} °C`);
+    if (d.densita !== undefined) parti.push(`Densita ${d.densita}`);
+    parti.push(d.anomalie.join(", "));
+  } else if (d.temp_min !== undefined || d.densita_min !== undefined) {
+    parti.push(`Temp ${d.temp_min}-${d.temp_max} °C | Densita ${d.densita_min}-${d.densita_max}`);
+  }
   if (d.lotto_confezionamento) parti.push(`Lotto ${d.lotto_confezionamento}`);
   if (d.acquirente) parti.push(`Acquirente: ${d.acquirente}`);
   if (d.motivo) parti.push(d.motivo);
@@ -88,7 +111,9 @@ export default function TimelineTracciabilita({ eventi = [] }) {
                 <div className="timeline-head">
                   <div>
                     <strong>{ev.titolo || ETICHETTE_EVENTO[ev.tipo_evento] || ev.tipo_evento}</strong>
-                    {ev.massa_id && <span className="muted-text"> - Lotto {ev.massa_id}</span>}
+                    {ev.entita_id && !String(ev.titolo || "").includes(ev.entita_id) && (
+                      <span className="muted-text"> - {ev.entita_id}</span>
+                    )}
                   </div>
                   <div className="enologo-actions">
                     <span className={categoria === "ALLARME" ? "badge badge-off" : "badge badge-ok"}>

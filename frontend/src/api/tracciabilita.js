@@ -41,6 +41,6 @@ export async function scaricaPdfTracciabilita(massaId, token = getToken()) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { listaSoglie } from "../api/soglie.js";
 import {
   getTracciabilitaMassa,
   listaLottiTracciabili,
@@ -9,31 +10,44 @@ import TimelineTracciabilita from "./TimelineTracciabilita.jsx";
 
 export default function GestioneTracciabilita() {
   const [lotti, setLotti] = useState([]);
+  const [soglieMap, setSoglieMap] = useState({});
   const [codiceSelezionato, setCodiceSelezionato] = useState("");
   const [scheda, setScheda] = useState(null);
   const [caricamento, setCaricamento] = useState(false);
   const [downloadPdf, setDownloadPdf] = useState(false);
   const [errore, setErrore] = useState("");
+  const richiestaIdRef = useRef(0);
 
   useEffect(() => {
-    listaLottiTracciabili()
-      .then((dati) => setLotti(dati))
+    Promise.all([listaLottiTracciabili(), listaSoglie().catch(() => [])])
+      .then(([dati, elencoSoglie]) => {
+        setLotti(dati);
+        setSoglieMap(Object.fromEntries(elencoSoglie.map((s) => [s.serbatoio_codice, s])));
+      })
       .catch(() => setErrore("Impossibile caricare l'elenco dei lotti"));
   }, []);
 
   async function cercaTracciabilita(codice) {
-    if (!codice) return;
+    const reqId = richiestaIdRef.current + 1;
+    richiestaIdRef.current = reqId;
     setCodiceSelezionato(codice);
     setErrore("");
+    if (!codice) {
+      setScheda(null);
+      setCaricamento(false);
+      return;
+    }
     setCaricamento(true);
     try {
       const dati = await getTracciabilitaMassa(codice);
-      setScheda(dati);
+      if (richiestaIdRef.current === reqId) setScheda(dati);
     } catch (err) {
-      setScheda(null);
-      setErrore(err.message || "Impossibile recuperare la tracciabilita del lotto");
+      if (richiestaIdRef.current === reqId) {
+        setScheda(null);
+        setErrore(err.message || "Impossibile recuperare la tracciabilita del lotto");
+      }
     } finally {
-      setCaricamento(false);
+      if (richiestaIdRef.current === reqId) setCaricamento(false);
     }
   }
 
@@ -119,7 +133,7 @@ export default function GestioneTracciabilita() {
                 Esiti registrati:{" "}
                 {scheda.esiti
                   .map((e) =>
-                    [e.tipo, e.lotto_confezionamento, e.acquirente, e.motivo]
+                    [e.tipo, e.nuova_massa_id, e.lotto_confezionamento, e.acquirente, e.motivo]
                       .filter(Boolean)
                       .join(" - ")
                   )
@@ -170,12 +184,54 @@ export default function GestioneTracciabilita() {
                 {scheda.riepilogo_telemetria.densita_max ?? "N/D"}
               </p>
               {scheda.telemetria?.length > 0 && (
-                <GraficoTelemetria letture={scheda.telemetria} />
+                <GraficoTelemetria
+                  letture={scheda.telemetria}
+                  soglie={
+                    soglieMap[scheda.massa?.serbatoio_codice] ||
+                    soglieMap[scheda.telemetria[scheda.telemetria.length - 1]?.serbatoio_id] ||
+                    null
+                  }
+                />
               )}
             </section>
           )}
 
-          <TimelineTracciabilita eventi={scheda.timeline || []} />
+          {scheda.analisi?.length > 0 && (
+            <section className="panel-card">
+              <h2 className="panel-title">Analisi di laboratorio ({scheda.analisi.length})</h2>
+              <ul className="enologi-list">
+                {scheda.analisi.map((a) => (
+                  <li key={a.id} className="enologo-row">
+                    <div>
+                      <strong>{a.id}</strong> (v{a.versione})
+                      <div className="muted-text">
+                        Alcol: {a.grado_alcolico}% | pH: {a.ph} | Acidita tot.:{" "}
+                        {a.acidita_totale} g/L | Vol.: {a.acidita_volatile} g/L
+                      </div>
+                      <div className="muted-text">
+                        SO2 tot.: {a.so2_totale} mg/L | SO2 lib.: {a.so2_libera} mg/L |
+                        Zuccheri: {a.zuccheri_residui} g/L
+                      </div>
+                      {a.note && <div className="muted-text">{a.note}</div>}
+                    </div>
+                    <div className="enologo-actions">
+                      {a.superata && <span className="badge badge-warn">Superata</span>}
+                      {a.rilevata_il && (
+                        <span className="muted-text">
+                          {new Date(a.rilevata_il).toLocaleString("it-IT")}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <TimelineTracciabilita
+            key={scheda.massa?.id || codiceSelezionato}
+            eventi={scheda.timeline || []}
+          />
         </>
       )}
     </div>
