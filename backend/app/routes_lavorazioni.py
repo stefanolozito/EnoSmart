@@ -150,7 +150,7 @@ def _prepara_eventi_trasferimento(
         eventi = [
             {"tipo_evento": "LAVORAZIONE_REGISTRATA", "entita_tipo": "MASSA", "entita_id": massa["id"], "dati": payload, "utente_id": utente_id},
             {"tipo_evento": "MASSA_VOLUME_AGGIORNATO", "entita_tipo": "MASSA", "entita_id": massa["id"], "dati": {"volume_litri": residuo, "motivo": dati.tipo, "nuova_massa_id": nuovo_codice}, "utente_id": utente_id},
-            {"tipo_evento": "MASSA_REGISTRATA", "entita_tipo": "MASSA", "entita_id": nuovo_codice, "dati": {"tipo": massa["tipo"], "vitigno": massa["vitigno"], "annata": massa["annata"], "volume_litri": volume, "serbatoio_codice": dest, "stato": stato_nuova, "masse_origine": [massa["id"]], "note": dati.note.strip() if dati.note else None}, "utente_id": utente_id},
+            {"tipo_evento": "MASSA_REGISTRATA", "entita_tipo": "MASSA", "entita_id": nuovo_codice, "dati": {"tipo": massa["tipo"], "colore": massa.get("colore", "ROSSO"), "vitigno": massa["vitigno"], "annata": massa["annata"], "volume_litri": volume, "serbatoio_codice": dest, "stato": stato_nuova, "masse_origine": [massa["id"]], "note": dati.note.strip() if dati.note else None}, "utente_id": utente_id},
             {"tipo_evento": "SERBATOIO_OCCUPATO", "entita_tipo": "SERBATOIO", "entita_id": dest, "dati": {"massa_id": nuovo_codice, "volume_litri": volume}, "utente_id": utente_id},
         ]
         if orig:
