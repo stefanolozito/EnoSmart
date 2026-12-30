@@ -83,17 +83,21 @@ def acquisisci_telemetria(
             if not serbatoio or serbatoio["stato"] == "RIMOSSO":
                 raise HTTPException(status_code=404, detail="Serbatoio non trovato")
 
-            soglia = ricostruisci_soglie(cur).get(codice)
-            fuori_soglia, dettaglio = valuta_fuori_soglia(
-                dati.temperatura, dati.densita, soglia
+            temp = round(dati.temperatura, 2)
+            dens = round(dati.densita, 4)
+            soglia = (
+                ricostruisci_soglie(cur).get(codice)
+                if serbatoio["stato"] == "OCCUPATO"
+                else None
             )
+            fuori_soglia, dettaglio = valuta_fuori_soglia(temp, dens, soglia)
             lettura = inserisci_telemetria(
                 cur,
                 serbatoio_id=codice,
                 massa_id=serbatoio["massa_corrente_id"],
                 rilevato_il=dati.rilevato_il,
-                temperatura=dati.temperatura,
-                densita=dati.densita,
+                temperatura=temp,
+                densita=dens,
                 fuori_soglia=fuori_soglia,
                 dettaglio_allarme=dettaglio,
             )
@@ -107,11 +111,12 @@ def acquisisci_telemetria(
                     dati={
                         "telemetria_id": lettura["id"],
                         "massa_id": serbatoio["massa_corrente_id"],
-                        "temperatura": dati.temperatura,
-                        "densita": dati.densita,
+                        "temperatura": temp,
+                        "densita": dens,
                         **(dettaglio or {}),
                     },
                     utente_id=utente["id"],
+                    avvenuto_il=lettura["rilevato_il"],
                 )
 
     return lettura
@@ -124,6 +129,7 @@ def telemetria_realtime(
     conn: psycopg.Connection = Depends(get_db),
 ):
     with conn.cursor() as cur:
+        serbatoi = ricostruisci_serbatoi(cur)
         cur.execute(
             """
             SELECT DISTINCT ON (serbatoio_id)
@@ -135,9 +141,20 @@ def telemetria_realtime(
         )
         ultime = list(cur.fetchall())
 
-    if solo_allarmi:
-        return [r for r in ultime if r["fuori_soglia"]]
-    return ultime
+    risultato = []
+    for r in ultime:
+        serb = serbatoi.get(r["serbatoio_id"])
+        if not serb or serb["stato"] == "RIMOSSO":
+            continue
+        if solo_allarmi:
+            if (
+                not r["fuori_soglia"]
+                or serb["stato"] != "OCCUPATO"
+                or r["massa_id"] != serb["massa_corrente_id"]
+            ):
+                continue
+        risultato.append(r)
+    return risultato
 
 
 # Mostra gli ultimi 10 allarmi nel banner "Allarmi recenti"

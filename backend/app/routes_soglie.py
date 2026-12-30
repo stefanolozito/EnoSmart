@@ -111,8 +111,16 @@ def lista_soglie(
     conn: psycopg.Connection = Depends(get_db),
 ):
     with conn.cursor() as cur:
+        serbatoi = ricostruisci_serbatoi(cur)
         soglie = ricostruisci_soglie(cur)
-    return sorted(soglie.values(), key=lambda s: s["serbatoio_codice"])
+
+    attive = []
+    for codice, voce in soglie.items():
+        serb = serbatoi.get(codice)
+        if not serb or serb["stato"] == "RIMOSSO":
+            continue
+        attive.append({**voce, "massa_corrente_id": serb["massa_corrente_id"]})
+    return sorted(attive, key=lambda s: s["serbatoio_codice"])
 
 
 @router.get("/{serbatoio_codice}", response_model=SoglieResponse)
@@ -121,16 +129,17 @@ def dettaglio_soglie(
     _: dict = Depends(get_utente_corrente),
     conn: psycopg.Connection = Depends(get_db),
 ):
+    codice = serbatoio_codice.strip().upper()
     with conn.cursor() as cur:
-        soglie = ricostruisci_soglie(cur)
+        serbatoio = ricostruisci_serbatoi(cur).get(codice)
+        voce = ricostruisci_soglie(cur).get(codice)
 
-    voce = soglie.get(serbatoio_codice.strip().upper())
-    if not voce:
+    if not voce or not serbatoio or serbatoio["stato"] == "RIMOSSO":
         raise HTTPException(
             status_code=404,
             detail="Soglie non configurate per questo serbatoio",
         )
-    return voce
+    return {**voce, "massa_corrente_id": serbatoio["massa_corrente_id"]}
 
 
 
