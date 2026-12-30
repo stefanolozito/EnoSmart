@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { aggiungiSerbatoio } from "../api/serbatoi.js";
 
+const MATERIALI_SERBATOIO = [
+  "Acciaio Inox",
+  "Plastica",
+  "Legno",
+  "Cemento",
+  "Vetroresina",
+  "Terracotta",
+];
+
 const STATO_INIZIALE = {
   codice: "",
   nome: "",
   capacita_litri: "",
-  materiale: "",
+  materiale: MATERIALI_SERBATOIO[0],
   note: "",
 };
 
@@ -105,15 +114,18 @@ export default function NuovoSerbatoioForm({ onCreato }) {
 
             <div className="form-field">
               <label htmlFor="serbatoio-materiale">Materiale</label>
-              <input
+              <select
                 id="serbatoio-materiale"
-                type="text"
-                placeholder="Es. Acciaio inox"
                 value={form.materiale}
                 onChange={(e) => aggiornaCampo("materiale", e.target.value)}
-                maxLength={50}
                 required
-              />
+              >
+                {MATERIALI_SERBATOIO.map((mat) => (
+                  <option key={mat} value={mat}>
+                    {mat}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

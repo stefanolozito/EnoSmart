@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth import get_utente_corrente, richiedi_ruolo
 from app.db import get_db, inserisci_eventi_atomici, leggi_eventi_per_tipo
@@ -13,23 +13,36 @@ router = APIRouter(prefix="/masse", tags=["masse"])
 TIPI_EVENTO_MASSA = (
     "MASSA_REGISTRATA",
     "MASSA_TRASFERITA",
+    "MASSA_VOLUME_AGGIORNATO",
     "MASSA_CHIUSA",
 )
+
+ColoreVino = Literal["ROSSO", "BIANCO", "ROSATO"]
+
 
 class CreaMassaRequest(BaseModel):
     codice_lotto: str = Field(min_length=1, max_length=64)
     tipo: Literal["MOSTO", "VINO"]
+    colore: ColoreVino = "ROSSO"
     vitigno: str = Field(min_length=1, max_length=100)
     annata: int = Field(ge=1900, le=2100)
     volume_litri: float = Field(gt=0)
     serbatoio_codice: str = Field(min_length=1, max_length=64)
     note: str | None = Field(default=None, max_length=255)
 
+    @field_validator("codice_lotto", "vitigno", "serbatoio_codice")
+    @classmethod
+    def campo_non_vuoto(cls, valore: str) -> str:
+        if not valore.strip():
+            raise ValueError("Il campo non puo essere composto da soli spazi")
+        return valore
+
 
 class MassaResponse(BaseModel):
     id: str
     codice_lotto: str
     tipo: str
+    colore: str = "ROSSO"
     vitigno: str
     annata: int
     volume_litri: float
@@ -49,18 +62,19 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
 
         if tipo == "MASSA_REGISTRATA":
             # imposta uno stato iniziale se la massa non è stata trasferita o chiusa
-            stato_iniziale = (
+            stato_default = (
                 "IN_FERMENTAZIONE" if dati["tipo"] == "MOSTO" else "IN_STOCCAGGIO"
             )
             masse[codice] = {
                 "id": codice,
                 "codice_lotto": codice,
                 "tipo": dati["tipo"],
+                "colore": dati.get("colore", "ROSSO"),
                 "vitigno": dati.get("vitigno") or dati.get("varieta", ""),
                 "annata": int(dati["annata"]),
                 "volume_litri": float(dati["volume_litri"]),
                 "serbatoio_codice": dati.get("serbatoio_codice"),
-                "stato": stato_iniziale,
+                "stato": dati.get("stato") or stato_default,
                 "note": dati.get("note"),
             }
             # specifica il codice serbatoio di destinazione se la massa è stata trasferita
@@ -70,6 +84,8 @@ def ricostruisci_masse(cur: psycopg.Cursor) -> dict[str, dict[str, Any]]:
                 masse[codice]["volume_litri"] = float(dati["volume_litri"])
             if "stato" in dati:
                 masse[codice]["stato"] = dati["stato"]
+        elif tipo == "MASSA_VOLUME_AGGIORNATO" and codice in masse:
+            masse[codice]["volume_litri"] = float(dati["volume_litri"])
         elif tipo == "MASSA_CHIUSA" and codice in masse:
             masse[codice]["stato"] = "CHIUSA"
             masse[codice]["serbatoio_codice"] = None
@@ -87,6 +103,7 @@ def registra_massa(
     serbatoio_codice = dati.serbatoio_codice.strip().upper()
     payload_massa = {
         "tipo": dati.tipo,
+        "colore": dati.colore,
         "vitigno": dati.vitigno.strip(),
         "annata": dati.annata,
         "volume_litri": dati.volume_litri,
@@ -144,6 +161,7 @@ def registra_massa(
 def lista_masse(
     includi_chiuse: bool = False,
     tipo: Literal["MOSTO", "VINO"] | None = None,
+    colore: ColoreVino | None = None,
     _: dict = Depends(get_utente_corrente),
     conn: psycopg.Connection = Depends(get_db),
 ):
@@ -155,6 +173,8 @@ def lista_masse(
         elenco = [m for m in elenco if m["stato"] != "CHIUSA"]
     if tipo is not None:
         elenco = [m for m in elenco if m["tipo"] == tipo]
+    if colore is not None:
+        elenco = [m for m in elenco if m.get("colore", "ROSSO") == colore]
     return sorted(elenco, key=lambda m: m["codice_lotto"])
 
 # richiesta di GET stato corrente singola massa

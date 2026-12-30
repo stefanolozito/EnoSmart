@@ -55,6 +55,7 @@ class LavorazioneResponse(BaseModel):
     serbatoio_origine: str | None = None
     serbatoio_destinazione: str | None = None
     volume_litri: float | None = None
+    nuova_massa_id: str | None = None
     prodotto: str | None = None
     quantita: float | None = None
     unita_misura: str | None = None
@@ -80,6 +81,7 @@ def ricostruisci_lavorazioni(cur: psycopg.Cursor) -> list[dict[str, Any]]:
                 "volume_litri": (
                     float(dati["volume_litri"]) if dati.get("volume_litri") is not None else None
                 ),
+                "nuova_massa_id": dati.get("nuova_massa_id"),
                 "prodotto": dati.get("prodotto"),
                 "quantita": (
                     float(dati["quantita"]) if dati.get("quantita") is not None else None
@@ -95,8 +97,23 @@ def ricostruisci_lavorazioni(cur: psycopg.Cursor) -> list[dict[str, Any]]:
     return lavorazioni
 
 
-def _prepara_eventi_travaso(
+def _genera_codice_sottolotto(
+    massa_id: str,
+    masse_map: dict[str, dict[str, Any]],
+) -> str:
+    indice = 1
+    while True:
+        suffisso = f"-T{indice}"
+        base = massa_id[: 64 - len(suffisso)]
+        candidato = f"{base}{suffisso}"
+        if candidato not in masse_map:
+            return candidato
+        indice += 1
+
+
+def _prepara_eventi_trasferimento(
     cur: psycopg.Cursor,
+    masse_map: dict[str, dict[str, Any]],
     massa: dict[str, Any],
     payload: dict[str, Any],
     dati: RegistraLavorazioneRequest,
@@ -106,6 +123,8 @@ def _prepara_eventi_travaso(
     dest = (dati.serbatoio_destinazione or "").strip().upper()
     if dest == orig:
         raise HTTPException(status_code=400, detail="Destinazione uguale al serbatoio di origine")
+    if dati.nuovo_stato_massa and massa["stato"] == "IN_STOCCAGGIO":
+        raise HTTPException(status_code=400, detail="La massa e gia in stoccaggio")
 
     serbatoio_dest = ricostruisci_serbatoi(cur).get(dest)
     if not serbatoio_dest or serbatoio_dest["stato"] == "RIMOSSO":
@@ -114,11 +133,30 @@ def _prepara_eventi_travaso(
         raise HTTPException(status_code=409, detail="Serbatoio di destinazione gia occupato")
 
     volume = dati.volume_litri if dati.volume_litri is not None else massa["volume_litri"]
+    if volume > massa["volume_litri"]:
+        raise HTTPException(status_code=400, detail="Volume superiore al volume disponibile nella massa")
     if volume > serbatoio_dest["capacita_litri"]:
         raise HTTPException(status_code=400, detail="Volume superiore alla capacita di destinazione")
 
     payload["serbatoio_destinazione"] = dest
     payload["volume_litri"] = volume
+    residuo = round(massa["volume_litri"] - volume, 4)
+
+    if residuo > 0:
+        nuovo_codice = _genera_codice_sottolotto(massa["id"], masse_map)
+        stato_nuova = dati.nuovo_stato_massa or massa["stato"]
+        payload["nuova_massa_id"] = nuovo_codice
+        payload["volume_residuo_litri"] = residuo
+        eventi = [
+            {"tipo_evento": "LAVORAZIONE_REGISTRATA", "entita_tipo": "MASSA", "entita_id": massa["id"], "dati": payload, "utente_id": utente_id},
+            {"tipo_evento": "MASSA_VOLUME_AGGIORNATO", "entita_tipo": "MASSA", "entita_id": massa["id"], "dati": {"volume_litri": residuo, "motivo": dati.tipo, "nuova_massa_id": nuovo_codice}, "utente_id": utente_id},
+            {"tipo_evento": "MASSA_REGISTRATA", "entita_tipo": "MASSA", "entita_id": nuovo_codice, "dati": {"tipo": massa["tipo"], "colore": massa.get("colore", "ROSSO"), "vitigno": massa["vitigno"], "annata": massa["annata"], "volume_litri": volume, "serbatoio_codice": dest, "stato": stato_nuova, "masse_origine": [massa["id"]], "note": dati.note.strip() if dati.note else None}, "utente_id": utente_id},
+            {"tipo_evento": "SERBATOIO_OCCUPATO", "entita_tipo": "SERBATOIO", "entita_id": dest, "dati": {"massa_id": nuovo_codice, "volume_litri": volume}, "utente_id": utente_id},
+        ]
+        if orig:
+            eventi.insert(2, {"tipo_evento": "SERBATOIO_OCCUPATO", "entita_tipo": "SERBATOIO", "entita_id": orig, "dati": {"massa_id": massa["id"], "volume_litri": residuo}, "utente_id": utente_id})
+        return eventi
+
     dati_trasf: dict[str, Any] = {"serbatoio_destinazione": dest, "volume_litri": volume}
     if dati.nuovo_stato_massa:
         dati_trasf["stato"] = dati.nuovo_stato_massa
@@ -144,7 +182,8 @@ def registra_lavorazione(
 
     with conn.transaction():
         with conn.cursor() as cur:
-            massa = ricostruisci_masse(cur).get(massa_id)
+            masse_map = ricostruisci_masse(cur)
+            massa = masse_map.get(massa_id)
             if not massa:
                 raise HTTPException(status_code=404, detail="Massa non trovata")
             if massa["stato"] == "CHIUSA":
@@ -156,14 +195,18 @@ def registra_lavorazione(
                 "serbatoio_origine": massa["serbatoio_codice"],
                 "serbatoio_destinazione": None,
                 "volume_litri": dati.volume_litri,
+                "nuova_massa_id": None,
                 "prodotto": dati.prodotto.strip() if dati.prodotto else None,
                 "quantita": dati.quantita,
                 "unita_misura": dati.unita_misura.strip() if dati.unita_misura else None,
                 "descrizione": dati.descrizione.strip() if dati.descrizione else None,
                 "note": dati.note.strip() if dati.note else None,
             }
-            if dati.tipo == "TRAVASO":
-                eventi = _prepara_eventi_travaso(cur, massa, payload, dati, manager["id"])
+            con_spostamento = dati.tipo == "TRAVASO" or (
+                dati.tipo == "FILTRAGGIO" and bool((dati.serbatoio_destinazione or "").strip())
+            )
+            if con_spostamento:
+                eventi = _prepara_eventi_trasferimento(cur, masse_map, massa, payload, dati, manager["id"])
                 evento_lav = inserisci_eventi_atomici(conn, eventi)[0]
             else:
                 evento_lav = inserisci_evento(

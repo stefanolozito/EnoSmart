@@ -2,13 +2,13 @@ import { useState } from "react";
 import { aggiornaAnalisi, inserisciAnalisi } from "../api/analisi.js";
 
 const CAMPI_PARAMETRI = [
-  { key: "grado_alcolico", label: "Grado alcolico (% vol)", min: 0, max: 25, step: "0.1" },
-  { key: "acidita_totale", label: "Acidità totale (g/L)", min: 0, max: 30, step: "0.1" },
-  { key: "acidita_volatile", label: "Acidità volatile (g/L)", min: 0, max: 5, step: "0.01" },
-  { key: "ph", label: "pH", min: 2, max: 5, step: "0.01" },
-  { key: "so2_totale", label: "SO2 totale (mg/L)", min: 0, max: 500, step: "1" },
-  { key: "so2_libera", label: "SO2 libera (mg/L)", min: 0, max: 200, step: "1" },
-  { key: "zuccheri_residui", label: "Zuccheri residui (g/L)", min: 0, max: 400, step: "0.1" },
+  { key: "grado_alcolico", label: "Grado alcolico (% vol)", min: 0, max: 25, step: "any" },
+  { key: "acidita_totale", label: "Acidità totale (g/L)", min: 0, max: 30, step: "any" },
+  { key: "acidita_volatile", label: "Acidità volatile (g/L)", min: 0, max: 5, step: "any" },
+  { key: "ph", label: "pH", min: 2, max: 5, step: "any" },
+  { key: "so2_totale", label: "SO2 totale (mg/L)", min: 0, max: 500, step: "any" },
+  { key: "so2_libera", label: "SO2 libera (mg/L)", min: 0, max: 200, step: "any" },
+  { key: "zuccheri_residui", label: "Zuccheri residui (g/L)", min: 0, max: 400, step: "any" },
 ];
 
 function creaStatoIniziale(analisi) {
@@ -42,6 +42,11 @@ export default function AnalisiForm({
     const parametri = { note: form.note.trim() || null };
     for (const campo of CAMPI_PARAMETRI) {
       parametri[campo.key] = Number(form[campo.key]);
+    }
+    if (parametri.so2_libera > parametri.so2_totale) {
+      setErrore("La SO2 libera non puo superare la SO2 totale");
+      setCaricamento(false);
+      return;
     }
     try {
       const salvata = isAggiornamento

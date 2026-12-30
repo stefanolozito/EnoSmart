@@ -1,12 +1,14 @@
 from datetime import datetime
+import re
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from app.auth import get_utente_corrente
 from app.db import get_db
+from app.pdf_tracciabilita import genera_pdf_tracciabilita
 from app.routes_analisi import ricostruisci_analisi, ricostruisci_campionamenti
 from app.routes_esiti import ricostruisci_esiti
 from app.routes_lavorazioni import ricostruisci_lavorazioni
@@ -92,6 +94,7 @@ def _formatta_voce_timeline(
     mappa = {
         "MASSA_REGISTRATA": ("MASSA", f"Registrazione massa {ev['entita_id']} ({dati.get('tipo', '')})"),
         "MASSA_TRASFERITA": ("MASSA", f"Trasferimento su serbatoio {dati.get('serbatoio_destinazione', '')}"),
+        "MASSA_VOLUME_AGGIORNATO": ("MASSA", f"Volume residuo aggiornato ({dati.get('volume_litri', '')} L)"),
         "MASSA_CHIUSA": ("MASSA", f"Chiusura massa ({dati.get('tipo_esito', '')})"),
         "CAMPIONAMENTO_RICHIESTO": ("CAMPIONAMENTO", f"Richiesta campionamento {ev['entita_id']}"),
         "ANALISI_INSERITA": ("ANALISI", f"Analisi inserita {ev['entita_id']} (v{dati.get('versione', 1)})"),
@@ -239,3 +242,28 @@ def tracciabilita_massa(
         "riepilogo_telemetria": riepilogo_tel,
         "telemetria": serie_tel,
     }
+
+
+@router.get("/{massa_id}/pdf")
+def esporta_pdf_tracciabilita(
+    massa_id: str,
+    utente: dict = Depends(get_utente_corrente),
+    conn: psycopg.Connection = Depends(get_db),
+):
+    dati = tracciabilita_massa(
+        massa_id,
+        includi_telemetria=True,
+        limite_telemetria=5000,
+        _=utente,
+        conn=conn,
+    )
+    codice = re.sub(r"[^A-Za-z0-9._-]", "_", dati["massa"]["codice_lotto"])
+    pdf_bytes = genera_pdf_tracciabilita(dati)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="tracciabilita_{codice}.pdf"'},
+    )
+
+
+    

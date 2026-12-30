@@ -37,7 +37,12 @@ export default function MonitoraggioRealtime() {
     return () => clearInterval(timer);
   }, [caricaTelemetria, liveAttivo]);
 
-  const allarmiAttivi = voci.filter((v) => v.ultima_lettura?.fuori_soglia);
+  const isAllarmeAttivo = (v) =>
+    v.stato === "OCCUPATO" &&
+    Boolean(v.ultima_lettura?.fuori_soglia) &&
+    v.ultima_lettura?.massa_id === v.massa_corrente_id;
+
+  const allarmiAttivi = voci.filter(isAllarmeAttivo);
 
   return (
     <div className="manager-stack">
@@ -77,7 +82,7 @@ export default function MonitoraggioRealtime() {
           <div className="telemetry-grid">
             {voci.map((v) => {
               const lettura = v.ultima_lettura;
-              const inAllarme = Boolean(lettura?.fuori_soglia);
+              const inAllarme = isAllarmeAttivo(v);
               return (
                 <article
                   key={v.serbatoio_codice}

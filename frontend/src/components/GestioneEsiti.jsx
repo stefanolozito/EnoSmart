@@ -81,9 +81,23 @@ export default function GestioneEsiti({ solaLettura = false }) {
                     {e.acquirente ? ` | Acquirente: ${e.acquirente}` : ""}
                   </div>
                   {e.motivo && <div className="muted-text">Motivo: {e.motivo}</div>}
-                  {e.verifica_chimica?.analisi_id && (
+                  {e.verifica_chimica && (
                     <div className="muted-text">
-                      Analisi verificata: {e.verifica_chimica.analisi_id}
+                      Verifica chimica:{" "}
+                      {e.verifica_chimica.conforme ? "Conforme" : "Non conforme"}
+                      {e.verifica_chimica.analisi_id
+                        ? ` (${e.verifica_chimica.analisi_id})`
+                        : e.verifica_chimica.per_massa
+                          ? ` (${Object.values(e.verifica_chimica.per_massa)
+                              .map((v) => v.analisi_id)
+                              .filter(Boolean)
+                              .join(", ") || "senza analisi"})`
+                          : ""}
+                    </div>
+                  )}
+                  {e.verifica_chimica?.violazioni?.length > 0 && (
+                    <div className="muted-text">
+                      Note conformita: {e.verifica_chimica.violazioni.join("; ")}
                     </div>
                   )}
                   {e.note && <div className="muted-text">{e.note}</div>}

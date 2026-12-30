@@ -1,10 +1,10 @@
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.auth import (
     crea_access_token,
-    get_utente_corrente,
+    get_utente_autenticato,
     hash_password,
     richiedi_ruolo,
     verifica_password,
@@ -24,6 +24,13 @@ class CreaUtenteRequest(BaseModel):
     password: str = Field(min_length=8)
     nome: str = Field(min_length=1, max_length=100)
     cognome: str = Field(min_length=1, max_length=100)
+
+    @field_validator("password", "nome", "cognome")
+    @classmethod
+    def non_solo_spazi(cls, valore: str) -> str:
+        if not valore.strip():
+            raise ValueError("Il campo non puo essere vuoto")
+        return valore
 
 
 class UtenteResponse(BaseModel):
@@ -103,7 +110,7 @@ def login(dati: LoginRequest, conn: psycopg.Connection = Depends(get_db)):
 
 
 @router.get("/me", response_model=UtenteResponse)
-def profilo_corrente(utente: dict = Depends(get_utente_corrente)):
+def profilo_corrente(utente: dict = Depends(get_utente_autenticato)):
     return utente
 
 
@@ -137,6 +144,7 @@ def lista_enologi(
     _: dict = Depends(richiedi_ruolo("MANAGER")),
     conn: psycopg.Connection = Depends(get_db),
 ):
+    anonimizza_utenti_scaduti(conn, giorni=30)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT id, email, nome, cognome, ruolo, attivo, cambio_password_richiesto "
@@ -157,6 +165,7 @@ def aggiorna_stato_enologo(
     _: dict = Depends(richiedi_ruolo("MANAGER")),
     conn: psycopg.Connection = Depends(get_db),
 ):
+    anonimizza_utenti_scaduti(conn, giorni=30)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute(
@@ -187,11 +196,18 @@ class CambiaPasswordRequest(BaseModel):
     password_attuale: str = Field(min_length=1)
     nuova_password: str = Field(min_length=8)
 
+    @field_validator("nuova_password")
+    @classmethod
+    def password_non_vuota(cls, valore: str) -> str:
+        if not valore.strip():
+            raise ValueError("La nuova password non puo essere vuota")
+        return valore
+
 
 @router.post("/cambia-password")
 def cambia_password(
     dati: CambiaPasswordRequest,
-    utente: dict = Depends(get_utente_corrente),
+    utente: dict = Depends(get_utente_autenticato),
     conn: psycopg.Connection = Depends(get_db),
 ):
     with conn.transaction():

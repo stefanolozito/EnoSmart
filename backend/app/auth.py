@@ -56,7 +56,7 @@ def decodifica_access_token(token: str) -> dict[str, Any]:
         )
 
 
-def get_utente_corrente(
+def get_utente_autenticato(
     credenziali: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     conn: psycopg.Connection = Depends(get_db),
 ) -> dict[str, Any]:
@@ -86,6 +86,17 @@ def get_utente_corrente(
             detail="Utente non trovato o disattivato",
         )
 
+    return utente
+
+
+def get_utente_corrente(
+    utente: dict[str, Any] = Depends(get_utente_autenticato),
+) -> dict[str, Any]:
+    if utente.get("cambio_password_richiesto"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cambio password obbligatorio prima di accedere al sistema",
+        )
     return utente
 
 

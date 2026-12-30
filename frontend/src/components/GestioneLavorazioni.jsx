@@ -79,10 +79,11 @@ export default function GestioneLavorazioni({ solaLettura = false }) {
               <li key={lav.id} className="enologo-row">
                 <div>
                   <strong>{lav.massa_id}</strong>
-                  {lav.tipo === "TRAVASO" && (
+                  {(lav.tipo === "TRAVASO" || lav.serbatoio_destinazione) && (
                     <div className="muted-text">
                       {lav.serbatoio_origine || "N/D"} {"->"} {lav.serbatoio_destinazione || "N/D"}
                       {lav.volume_litri ? ` | ${lav.volume_litri} L` : ""}
+                      {lav.nuova_massa_id ? ` | Nuovo lotto: ${lav.nuova_massa_id}` : ""}
                     </div>
                   )}
                   {lav.tipo === "AGGIUNTA_PRODOTTO" && (

@@ -3,7 +3,7 @@ import { listaSerbatoi } from "../api/serbatoi.js";
 import { listaSoglie } from "../api/soglie.js";
 import SoglieForm from "./SoglieForm.jsx";
 
-export default function GestioneSoglie() {
+export default function GestioneSoglie({ onSoglieAggiornate } = {}) {
   const [serbatoi, setSerbatoi] = useState([]);
   const [soglie, setSoglie] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
@@ -29,9 +29,14 @@ export default function GestioneSoglie() {
     caricaDati();
   }, []);
 
+  function handleSoglieSalvate() {
+    caricaDati();
+    onSoglieAggiornate?.();
+  }
+
   return (
     <div className="manager-stack">
-      <SoglieForm serbatoi={serbatoi} onSalvate={caricaDati} />
+      <SoglieForm serbatoi={serbatoi} onSalvate={handleSoglieSalvate} />
 
       <section className="panel-card">
         <div className="panel-header">

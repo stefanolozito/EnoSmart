@@ -16,6 +16,7 @@ import LoginForm from "./components/LoginForm.jsx";
 import MenuAreaPersonale from "./components/MenuAreaPersonale.jsx";
 import MenuNavigazione from "./components/MenuNavigazione.jsx";
 import MonitoraggioRealtime from "./components/MonitoraggioRealtime.jsx";
+import StoricoTelemetria from "./components/StoricoTelemetria.jsx";
 
 export default function App() {
   const [utente, setUtente] = useState(null);
@@ -23,6 +24,7 @@ export default function App() {
   const [mostraCambioPassword, setMostraCambioPassword] = useState(false);
   const [sezione, setSezione] = useState("dashboard");
   const [allarmiGlobali, setAllarmiGlobali] = useState([]);
+  const [versioneSoglie, setVersioneSoglie] = useState(0);
 
   useEffect(() => {
     const token = getToken();
@@ -32,6 +34,17 @@ export default function App() {
       .then((profilo) => setUtente(profilo))
       .catch(() => logout())
       .finally(() => setVerificaSessione(false));
+  }, []);
+
+  useEffect(() => {
+    function onSessioneScaduta() {
+      setUtente(null);
+      setMostraCambioPassword(false);
+      setAllarmiGlobali([]);
+      setSezione("dashboard");
+    }
+    window.addEventListener("enosmart:sessione-scaduta", onSessioneScaduta);
+    return () => window.removeEventListener("enosmart:sessione-scaduta", onSessioneScaduta);
   }, []);
 
   useEffect(() => {
@@ -142,7 +155,10 @@ export default function App() {
             {sezione === "fermentazione" && (
               <>
                 <MonitoraggioRealtime />
-                <GestioneSoglie />
+                <StoricoTelemetria versioneSoglie={versioneSoglie} />
+                <GestioneSoglie
+                  onSoglieAggiornate={() => setVersioneSoglie((v) => v + 1)}
+                />
               </>
             )}
             {sezione === "analisi" && (

@@ -53,10 +53,15 @@ def popola_telemetria(
                 if not serbatoio or serbatoio["stato"] == "RIMOSSO":
                     raise SystemExit(f"Serbatoio '{codice}' non trovato o rimosso.")
 
-                soglia = ricostruisci_soglie(cur).get(codice)
+                soglia = (
+                    ricostruisci_soglie(cur).get(codice)
+                    if serbatoio["stato"] == "OCCUPATO"
+                    else None
+                )
                 massa_id = serbatoio["massa_corrente_id"]
 
                 righe = []
+                eventi_allarme = []
                 for ts, temp, dens in punti:
                     fuori, dettaglio = valuta_fuori_soglia(temp, dens, soglia)
                     righe.append(
@@ -70,6 +75,23 @@ def popola_telemetria(
                             Jsonb(dettaglio) if dettaglio else None,
                         )
                     )
+                    if fuori:
+                        eventi_allarme.append(
+                            (
+                                "ALLARME_TELEMETRIA",
+                                "SERBATOIO",
+                                codice,
+                                ts,
+                                Jsonb(
+                                    {
+                                        "massa_id": massa_id,
+                                        "temperatura": temp,
+                                        "densita": dens,
+                                        **(dettaglio or {}),
+                                    }
+                                ),
+                            )
+                        )
 
                 cur.executemany(
                     """
@@ -81,6 +103,16 @@ def popola_telemetria(
                     """,
                     righe,
                 )
+                if eventi_allarme:
+                    cur.executemany(
+                        """
+                        INSERT INTO eventi_cantina (
+                            tipo_evento, entita_tipo, entita_id, avvenuto_il, dati
+                        )
+                        VALUES (%s, %s, %s, %s, %s)
+                        """,
+                        eventi_allarme,
+                    )
 
     return len(righe)
 

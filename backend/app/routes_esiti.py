@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.auth import get_utente_corrente, richiedi_ruolo
 from app.db import get_db, inserisci_eventi_atomici, leggi_eventi_per_tipo
-from app.routes_analisi import ricostruisci_analisi
-from app.routes_masse import ricostruisci_masse
+from app.routes_analisi import ricostruisci_analisi, ricostruisci_campionamenti
+from app.routes_masse import ColoreVino, ricostruisci_masse
 from app.routes_serbatoi import ricostruisci_serbatoi
 
 router = APIRouter(prefix="/esiti", tags=["esiti"])
@@ -17,22 +17,41 @@ router = APIRouter(prefix="/esiti", tags=["esiti"])
 TIPI_EVENTO_ESITO = ("ESITO_REGISTRATO",)
 TipoEsito = Literal["BLEND", "CONFEZIONAMENTO", "VENDITA_SFUSO", "DISTRUZIONE"]
 
-LIMITI_CHIMICI_QUALITA: dict[str, dict[str, float]] = {
-    "grado_alcolico": {"min": 8.5, "max": 16.0},
-    "acidita_totale": {"min": 3.5, "max": 15.0},
-    "acidita_volatile": {"max": 1.2},
-    "ph": {"min": 2.8, "max": 4.0},
-    "so2_totale": {"max": 200.0},
-    "so2_libera": {"max": 60.0},
+LIMITI_CHIMICI_QUALITA: dict[str, Any] = {
+    "grado_alcolico": {"min": 9.0, "max": 15.0},
+    "acidita_totale": {"min": 4.5, "max": 10.0},
+    "ph": {"min": 2.9, "max": 3.85},
+    "so2_libera": {"min": 10.0, "max": 50.0},
+    "per_colore": {
+        "ROSSO": {
+            "acidita_volatile": {"max": 1.20},
+            "so2_totale_secco": {"max": 150.0},
+            "so2_totale_dolce": {"max": 200.0},
+        },
+        "BIANCO": {
+            "acidita_volatile": {"max": 1.08},
+            "so2_totale_secco": {"max": 200.0},
+            "so2_totale_dolce": {"max": 250.0},
+        },
+        "ROSATO": {
+            "acidita_volatile": {"max": 1.08},
+            "so2_totale_secco": {"max": 200.0},
+            "so2_totale_dolce": {"max": 250.0},
+        },
+    },
+    "soglia_zuccheri_so2_g_l": 5.0,
 }
 
 
 class RegistraEsitoRequest(BaseModel):
     tipo: TipoEsito
     massa_id: str | None = Field(default=None, max_length=64)
+    volume_litri: float | None = Field(default=None, gt=0)
     masse_origine_ids: list[str] | None = None
+    volumi_origine: dict[str, float] | None = None
     nuovo_codice_lotto: str | None = Field(default=None, max_length=64)
     serbatoio_destinazione: str | None = Field(default=None, max_length=64)
+    colore: ColoreVino = "ROSSO"
     vitigno: str | None = Field(default=None, max_length=100)
     annata: int | None = Field(default=None, ge=1900, le=2100)
     lotto_confezionamento: str | None = Field(default=None, max_length=64)
@@ -78,6 +97,7 @@ class EsitoResponse(BaseModel):
 
 def _ultima_analisi_massa(
     analisi_map: dict[str, dict[str, Any]],
+    campionamenti_map: dict[str, dict[str, Any]],
     massa_id: str,
 ) -> dict[str, Any] | None:
     attive = [
@@ -86,23 +106,50 @@ def _ultima_analisi_massa(
     ]
     if not attive:
         return None
-    return max(attive, key=lambda a: a["rilevata_il"])
+    return max(
+        attive,
+        key=lambda a: (
+            campionamenti_map.get(a["campionamento_id"], {}).get("richiesto_il", a["rilevata_il"]),
+            a["rilevata_il"],
+        ),
+    )
 
 
 def verifica_limiti_chimici(
     analisi_map: dict[str, dict[str, Any]],
-    massa_id: str,
+    campionamenti_map: dict[str, dict[str, Any]],
+    massa: dict[str, Any],
 ) -> dict[str, Any]:
-    ultima = _ultima_analisi_massa(analisi_map, massa_id)
+    massa_id = massa["id"]
+    colore = massa.get("colore", "ROSSO")
+    ultima = _ultima_analisi_massa(analisi_map, campionamenti_map, massa_id)
     if not ultima:
         return {
             "conforme": False,
             "analisi_id": None,
+            "colore": colore,
             "violazioni": [f"Nessuna analisi di laboratorio registrata per {massa_id}"],
         }
 
+    limiti_colore = LIMITI_CHIMICI_QUALITA["per_colore"].get(
+        colore, LIMITI_CHIMICI_QUALITA["per_colore"]["ROSSO"]
+    )
+    so2_chiave = (
+        "so2_totale_dolce"
+        if ultima["zuccheri_residui"] >= LIMITI_CHIMICI_QUALITA["soglia_zuccheri_so2_g_l"]
+        else "so2_totale_secco"
+    )
+    regole: dict[str, dict[str, float]] = {
+        "grado_alcolico": LIMITI_CHIMICI_QUALITA["grado_alcolico"],
+        "acidita_totale": LIMITI_CHIMICI_QUALITA["acidita_totale"],
+        "acidita_volatile": limiti_colore["acidita_volatile"],
+        "ph": LIMITI_CHIMICI_QUALITA["ph"],
+        "so2_totale": limiti_colore[so2_chiave],
+        "so2_libera": LIMITI_CHIMICI_QUALITA["so2_libera"],
+    }
+
     violazioni: list[str] = []
-    for parametro, soglie in LIMITI_CHIMICI_QUALITA.items():
+    for parametro, soglie in regole.items():
         valore = ultima[parametro]
         if "min" in soglie and valore < soglie["min"]:
             violazioni.append(f"{massa_id}: {parametro} ({valore}) sotto minimo ({soglie['min']})")
@@ -112,6 +159,7 @@ def verifica_limiti_chimici(
     return {
         "conforme": len(violazioni) == 0,
         "analisi_id": ultima["id"],
+        "colore": colore,
         "violazioni": violazioni,
     }
 
@@ -184,9 +232,18 @@ def _prepara_esito_singola_massa(
         raise HTTPException(status_code=404, detail="Massa non trovata")
     if massa["stato"] == "CHIUSA":
         raise HTTPException(status_code=409, detail="Massa gia chiusa")
+    if dati.tipo == "CONFEZIONAMENTO" and massa["stato"] == "IN_FERMENTAZIONE":
+        raise HTTPException(status_code=409, detail="Impossibile confezionare un mosto in fermentazione")
 
-    verifica = verifica_limiti_chimici(ricostruisci_analisi(cur), massa_id)
-    if dati.tipo != "DISTRUZIONE" and not verifica["conforme"]:
+    volume = dati.volume_litri if dati.volume_litri is not None else massa["volume_litri"]
+    if volume > massa["volume_litri"]:
+        raise HTTPException(status_code=400, detail="Volume superiore al volume disponibile nella massa")
+    residuo = round(massa["volume_litri"] - volume, 4)
+
+    analisi_map = ricostruisci_analisi(cur)
+    campionamenti_map = ricostruisci_campionamenti(cur, analisi_map)
+    verifica = verifica_limiti_chimici(analisi_map, campionamenti_map, massa)
+    if dati.tipo == "CONFEZIONAMENTO" and not verifica["conforme"]:
         raise HTTPException(status_code=422, detail="; ".join(verifica["violazioni"]))
 
     payload: dict[str, Any] = {
@@ -194,7 +251,7 @@ def _prepara_esito_singola_massa(
         "masse_coinvolte": [massa_id],
         "nuova_massa_id": None,
         "serbatoio_destinazione": None,
-        "volume_totale_litri": massa["volume_litri"],
+        "volume_totale_litri": volume,
         "lotto_confezionamento": dati.lotto_confezionamento.strip() if dati.lotto_confezionamento else None,
         "acquirente": dati.acquirente.strip() if dati.acquirente else None,
         "motivo": dati.motivo.strip() if dati.motivo else None,
@@ -203,16 +260,39 @@ def _prepara_esito_singola_massa(
     }
     eventi = [
         {"tipo_evento": "ESITO_REGISTRATO", "entita_tipo": "ESITO", "entita_id": esito_id, "dati": payload, "utente_id": utente_id},
-        {"tipo_evento": "MASSA_CHIUSA", "entita_tipo": "MASSA", "entita_id": massa_id, "dati": {"esito_id": esito_id, "tipo_esito": dati.tipo}, "utente_id": utente_id},
     ]
-    if massa["serbatoio_codice"]:
+    if residuo > 0:
         eventi.append({
-            "tipo_evento": "SERBATOIO_LIBERATO",
-            "entita_tipo": "SERBATOIO",
-            "entita_id": massa["serbatoio_codice"],
-            "dati": {"massa_id": massa_id, "esito_id": esito_id},
+            "tipo_evento": "MASSA_VOLUME_AGGIORNATO",
+            "entita_tipo": "MASSA",
+            "entita_id": massa_id,
+            "dati": {"volume_litri": residuo, "esito_id": esito_id, "tipo_esito": dati.tipo},
             "utente_id": utente_id,
         })
+        if massa["serbatoio_codice"]:
+            eventi.append({
+                "tipo_evento": "SERBATOIO_OCCUPATO",
+                "entita_tipo": "SERBATOIO",
+                "entita_id": massa["serbatoio_codice"],
+                "dati": {"massa_id": massa_id, "volume_litri": residuo},
+                "utente_id": utente_id,
+            })
+    else:
+        eventi.append({
+            "tipo_evento": "MASSA_CHIUSA",
+            "entita_tipo": "MASSA",
+            "entita_id": massa_id,
+            "dati": {"esito_id": esito_id, "tipo_esito": dati.tipo},
+            "utente_id": utente_id,
+        })
+        if massa["serbatoio_codice"]:
+            eventi.append({
+                "tipo_evento": "SERBATOIO_LIBERATO",
+                "entita_tipo": "SERBATOIO",
+                "entita_id": massa["serbatoio_codice"],
+                "dati": {"massa_id": massa_id, "esito_id": esito_id},
+                "utente_id": utente_id,
+            })
     return payload, eventi
 
 
@@ -231,7 +311,12 @@ def _prepara_esito_blend(
         raise HTTPException(status_code=409, detail="Nuovo codice massa gia esistente")
 
     analisi_map = ricostruisci_analisi(cur)
-    origini: list[dict[str, Any]] = []
+    campionamenti_map = ricostruisci_campionamenti(cur, analisi_map)
+    volumi_richiesti = {
+        k.strip().upper(): float(v)
+        for k, v in (dati.volumi_origine or {}).items()
+    }
+    origini: list[tuple[dict[str, Any], float, float]] = []
     verifiche_per_massa: dict[str, Any] = {}
     violazioni: list[str] = []
 
@@ -241,23 +326,28 @@ def _prepara_esito_blend(
             raise HTTPException(status_code=404, detail=f"Massa non trovata: {mid}")
         if massa["stato"] == "CHIUSA":
             raise HTTPException(status_code=409, detail=f"Massa gia chiusa: {mid}")
-        esito_chimico = verifica_limiti_chimici(analisi_map, mid)
+        vol = volumi_richiesti.get(mid, massa["volume_litri"])
+        if vol <= 0 or vol > massa["volume_litri"]:
+            raise HTTPException(status_code=400, detail=f"Volume non valido per {mid}")
+        residuo = round(massa["volume_litri"] - vol, 4)
+        esito_chimico = verifica_limiti_chimici(analisi_map, campionamenti_map, massa)
         verifiche_per_massa[mid] = esito_chimico
         if not esito_chimico["conforme"]:
             violazioni.extend(esito_chimico["violazioni"])
-        origini.append(massa)
+        origini.append((massa, vol, residuo))
 
-    if violazioni:
-        raise HTTPException(status_code=422, detail="; ".join(violazioni))
-
-    serbatoi_orig = {m["serbatoio_codice"] for m in origini if m["serbatoio_codice"]}
+    serbatoi_liberati = {
+        m["serbatoio_codice"]
+        for m, _, residuo in origini
+        if residuo == 0 and m["serbatoio_codice"]
+    }
     serbatoio_dest = ricostruisci_serbatoi(cur).get(dest_codice)
     if not serbatoio_dest or serbatoio_dest["stato"] == "RIMOSSO":
         raise HTTPException(status_code=404, detail="Serbatoio di destinazione non trovato")
-    if serbatoio_dest["stato"] != "LIBERO" and dest_codice not in serbatoi_orig:
+    if serbatoio_dest["stato"] != "LIBERO" and dest_codice not in serbatoi_liberati:
         raise HTTPException(status_code=409, detail="Serbatoio di destinazione gia occupato")
 
-    volume_totale = sum(m["volume_litri"] for m in origini)
+    volume_totale = round(sum(vol for _, vol, _ in origini), 4)
     if volume_totale > serbatoio_dest["capacita_litri"]:
         raise HTTPException(status_code=400, detail="Volume totale del blend superiore alla capacita del serbatoio")
 
@@ -271,27 +361,48 @@ def _prepara_esito_blend(
         "acquirente": None,
         "motivo": None,
         "note": dati.note.strip() if dati.note else None,
-        "verifica_chimica": {"conforme": True, "per_massa": verifiche_per_massa},
+        "verifica_chimica": {
+            "conforme": len(violazioni) == 0,
+            "violazioni": violazioni,
+            "per_massa": verifiche_per_massa,
+        },
     }
     eventi: list[dict[str, Any]] = [
         {"tipo_evento": "ESITO_REGISTRATO", "entita_tipo": "ESITO", "entita_id": esito_id, "dati": payload, "utente_id": utente_id},
     ]
-    for m in origini:
-        eventi.append({
-            "tipo_evento": "MASSA_CHIUSA",
-            "entita_tipo": "MASSA",
-            "entita_id": m["id"],
-            "dati": {"esito_id": esito_id, "tipo_esito": "BLEND", "nuova_massa_id": nuovo_codice},
-            "utente_id": utente_id,
-        })
-        if m["serbatoio_codice"]:
+    for m, _, residuo in origini:
+        if residuo > 0:
             eventi.append({
-                "tipo_evento": "SERBATOIO_LIBERATO",
-                "entita_tipo": "SERBATOIO",
-                "entita_id": m["serbatoio_codice"],
-                "dati": {"massa_id": m["id"], "esito_id": esito_id},
+                "tipo_evento": "MASSA_VOLUME_AGGIORNATO",
+                "entita_tipo": "MASSA",
+                "entita_id": m["id"],
+                "dati": {"volume_litri": residuo, "esito_id": esito_id, "tipo_esito": "BLEND", "nuova_massa_id": nuovo_codice},
                 "utente_id": utente_id,
             })
+            if m["serbatoio_codice"]:
+                eventi.append({
+                    "tipo_evento": "SERBATOIO_OCCUPATO",
+                    "entita_tipo": "SERBATOIO",
+                    "entita_id": m["serbatoio_codice"],
+                    "dati": {"massa_id": m["id"], "volume_litri": residuo},
+                    "utente_id": utente_id,
+                })
+        else:
+            eventi.append({
+                "tipo_evento": "MASSA_CHIUSA",
+                "entita_tipo": "MASSA",
+                "entita_id": m["id"],
+                "dati": {"esito_id": esito_id, "tipo_esito": "BLEND", "nuova_massa_id": nuovo_codice},
+                "utente_id": utente_id,
+            })
+            if m["serbatoio_codice"]:
+                eventi.append({
+                    "tipo_evento": "SERBATOIO_LIBERATO",
+                    "entita_tipo": "SERBATOIO",
+                    "entita_id": m["serbatoio_codice"],
+                    "dati": {"massa_id": m["id"], "esito_id": esito_id},
+                    "utente_id": utente_id,
+                })
 
     eventi.extend([
         {
@@ -300,6 +411,7 @@ def _prepara_esito_blend(
             "entita_id": nuovo_codice,
             "dati": {
                 "tipo": "VINO",
+                "colore": dati.colore,
                 "vitigno": (dati.vitigno or "").strip(),
                 "annata": dati.annata,
                 "volume_litri": volume_totale,

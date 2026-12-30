@@ -11,9 +11,12 @@ const TIPI_ESITO = [
 const STATO_INIZIALE = {
   tipo: "CONFEZIONAMENTO",
   massa_id: "",
+  volume_litri: "",
   masse_origine_ids: [],
+  volumi_origine: {},
   nuovo_codice_lotto: "",
   serbatoio_destinazione: "",
+  colore: "ROSSO",
   vitigno: "",
   annata: String(new Date().getFullYear()),
   lotto_confezionamento: "",
@@ -28,6 +31,21 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
   const [errore, setErrore] = useState("");
   const [caricamento, setCaricamento] = useState(false);
 
+  const massaSelezionata = masse.find((m) => m.id === form.massa_id) || null;
+
+  function calcolaSerbatoiBlend(ids, volumi) {
+    const liberati = new Set(
+      masse
+        .filter((m) => {
+          if (!ids.includes(m.id)) return false;
+          const v = volumi[m.id];
+          return v === undefined || v === "" || Number(v) >= m.volume_litri;
+        })
+        .map((m) => m.serbatoio_codice)
+    );
+    return serbatoi.filter((s) => s.stato === "LIBERO" || liberati.has(s.codice));
+  }
+
   function aggiornaCampo(campo, valore) {
     setForm((prev) => ({ ...prev, [campo]: valore }));
   }
@@ -38,7 +56,29 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
       const lista = esiste
         ? prev.masse_origine_ids.filter((m) => m !== id)
         : [...prev.masse_origine_ids, id];
-      return { ...prev, masse_origine_ids: lista };
+      const volumi = { ...prev.volumi_origine };
+      if (esiste) delete volumi[id];
+      const validi = calcolaSerbatoiBlend(lista, volumi);
+      const destValido = validi.some((s) => s.codice === prev.serbatoio_destinazione);
+      return {
+        ...prev,
+        masse_origine_ids: lista,
+        volumi_origine: volumi,
+        serbatoio_destinazione: destValido ? prev.serbatoio_destinazione : "",
+      };
+    });
+  }
+
+  function aggiornaVolumeBlend(id, valore) {
+    setForm((prev) => {
+      const volumi = { ...prev.volumi_origine, [id]: valore };
+      const validi = calcolaSerbatoiBlend(prev.masse_origine_ids, volumi);
+      const destValido = validi.some((s) => s.codice === prev.serbatoio_destinazione);
+      return {
+        ...prev,
+        volumi_origine: volumi,
+        serbatoio_destinazione: destValido ? prev.serbatoio_destinazione : "",
+      };
     });
   }
 
@@ -49,12 +89,25 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
 
     if (form.tipo === "BLEND") {
       payload.masse_origine_ids = form.masse_origine_ids;
+      const volumiPayload = {};
+      for (const id of form.masse_origine_ids) {
+        if (form.volumi_origine[id] !== undefined && form.volumi_origine[id] !== "") {
+          volumiPayload[id] = Number(form.volumi_origine[id]);
+        }
+      }
+      if (Object.keys(volumiPayload).length > 0) {
+        payload.volumi_origine = volumiPayload;
+      }
       payload.nuovo_codice_lotto = form.nuovo_codice_lotto.trim();
       payload.serbatoio_destinazione = form.serbatoio_destinazione;
+      payload.colore = form.colore;
       payload.vitigno = form.vitigno.trim();
       payload.annata = Number(form.annata);
     } else {
       payload.massa_id = form.massa_id;
+      if (form.volume_litri !== "") {
+        payload.volume_litri = Number(form.volume_litri);
+      }
       if (form.tipo === "CONFEZIONAMENTO" && form.lotto_confezionamento.trim()) {
         payload.lotto_confezionamento = form.lotto_confezionamento.trim();
       }
@@ -79,14 +132,7 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
     }
   }
 
-  const serbatoiOrigineBlend = new Set(
-    masse
-      .filter((m) => form.masse_origine_ids.includes(m.id))
-      .map((m) => m.serbatoio_codice)
-  );
-  const serbatoiBlend = serbatoi.filter(
-    (s) => s.stato === "LIBERO" || serbatoiOrigineBlend.has(s.codice)
-  );
+  const serbatoiBlend = calcolaSerbatoiBlend(form.masse_origine_ids, form.volumi_origine);
 
   return (
     <section className="panel-card">
@@ -113,40 +159,76 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
               </select>
             </div>
             {form.tipo !== "BLEND" && (
-              <div className="form-field">
-                <label htmlFor="esito-massa">Massa attiva</label>
-                <select
-                  id="esito-massa"
-                  value={form.massa_id}
-                  onChange={(e) => aggiornaCampo("massa_id", e.target.value)}
-                  required
-                >
-                  <option value="">Seleziona una massa</option>
-                  {masse.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <>
+                <div className="form-field">
+                  <label htmlFor="esito-massa">Massa attiva</label>
+                  <select
+                    id="esito-massa"
+                    value={form.massa_id}
+                    onChange={(e) => aggiornaCampo("massa_id", e.target.value)}
+                    required
+                  >
+                    <option value="">Seleziona una massa</option>
+                    {masse.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.codice_lotto} - {m.vitigno} ({m.serbatoio_codice || "N/D"} - {m.volume_litri} L)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label htmlFor="esito-vol">Volume da destinare (litri, opzionale)</label>
+                  <input
+                    id="esito-vol"
+                    type="number"
+                    min={0.1}
+                    max={massaSelezionata?.volume_litri || undefined}
+                    step="any"
+                    placeholder={
+                      massaSelezionata
+                        ? `Vuoto = tutto (${massaSelezionata.volume_litri} L)`
+                        : "Vuoto = intera massa"
+                    }
+                    value={form.volume_litri}
+                    onChange={(e) => aggiornaCampo("volume_litri", e.target.value)}
+                  />
+                </div>
+              </>
             )}
           </div>
 
           {form.tipo === "BLEND" && (
             <>
               <div className="form-field">
-                <label>Masse di origine (seleziona almeno 2)</label>
-                <div className="enologo-actions" style={{ flexWrap: "wrap" }}>
-                  {masse.map((m) => (
-                    <label key={m.id} className="checkbox-inline">
-                      <input
-                        type="checkbox"
-                        checked={form.masse_origine_ids.includes(m.id)}
-                        onChange={() => toggleMassaBlend(m.id)}
-                      />
-                      {m.codice_lotto} ({m.volume_litri} L)
-                    </label>
-                  ))}
+                <label>Masse di origine (seleziona almeno 2, volume opzionale per prelievo parziale)</label>
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                  {masse.map((m) => {
+                    const scelta = form.masse_origine_ids.includes(m.id);
+                    return (
+                      <div key={m.id} className="enologo-actions" style={{ flexWrap: "wrap" }}>
+                        <label className="checkbox-inline">
+                          <input
+                            type="checkbox"
+                            checked={scelta}
+                            onChange={() => toggleMassaBlend(m.id)}
+                          />
+                          {m.codice_lotto} - {m.vitigno} ({m.volume_litri} L)
+                        </label>
+                        {scelta && (
+                          <input
+                            type="number"
+                            min={0.1}
+                            max={m.volume_litri}
+                            step="any"
+                            style={{ width: "160px" }}
+                            placeholder={`Tutto (${m.volume_litri} L)`}
+                            value={form.volumi_origine[m.id] ?? ""}
+                            onChange={(e) => aggiornaVolumeBlend(m.id, e.target.value)}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
               <div className="form-grid">
@@ -175,6 +257,18 @@ export default function NuovoEsitoForm({ masse = [], serbatoi = [], onCreato }) 
                         {s.codice} - {s.nome} ({s.capacita_litri} L)
                       </option>
                     ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label htmlFor="esito-colore">Colore blend</label>
+                  <select
+                    id="esito-colore"
+                    value={form.colore}
+                    onChange={(e) => aggiornaCampo("colore", e.target.value)}
+                  >
+                    <option value="ROSSO">Rosso</option>
+                    <option value="BIANCO">Bianco</option>
+                    <option value="ROSATO">Rosato</option>
                   </select>
                 </div>
               </div>
