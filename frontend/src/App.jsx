@@ -37,6 +37,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    function onSessioneScaduta() {
+      setUtente(null);
+      setMostraCambioPassword(false);
+      setAllarmiGlobali([]);
+      setSezione("dashboard");
+    }
+    window.addEventListener("enosmart:sessione-scaduta", onSessioneScaduta);
+    return () => window.removeEventListener("enosmart:sessione-scaduta", onSessioneScaduta);
+  }, []);
+
+  useEffect(() => {
     if (!utente || utente.cambio_password_richiesto) {
       setAllarmiGlobali([]);
       return undefined;

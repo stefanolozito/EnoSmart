@@ -25,7 +25,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:

@@ -26,6 +26,10 @@ function estraiMessaggioErrore(data) {
 export async function richiestaApi(path, opzioni = {}) {
   const res = await fetch(`${API_URL}${path}`, opzioni);
   const data = await res.json().catch(() => ({})); // converte la risposta in json
+  if (res.status === 401 && path !== "/auth/login") {
+    rimuoviToken();
+    window.dispatchEvent(new Event("enosmart:sessione-scaduta"));
+  }
   if (!res.ok) {
     throw new Error(estraiMessaggioErrore(data));
   }
