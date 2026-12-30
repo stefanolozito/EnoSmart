@@ -4,6 +4,7 @@ import { registraMassa } from "../api/masse.js";
 const STATO_INIZIALE = {
   codice_lotto: "",
   tipo: "MOSTO",
+  colore: "ROSSO",
   vitigno: "",
   annata: String(new Date().getFullYear()),
   volume_litri: "",
@@ -29,6 +30,7 @@ export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
       const nuova = await registraMassa({
         codice_lotto: form.codice_lotto.trim(),
         tipo: form.tipo,
+        colore: form.colore,
         vitigno: form.vitigno.trim(),
         annata: Number(form.annata),
         volume_litri: Number(form.volume_litri),
@@ -82,6 +84,18 @@ export default function NuovaMassaForm({ serbatoiLiberi = [], onCreata }) {
               >
                 <option value="MOSTO">Mosto da fermentare</option>
                 <option value="VINO">Vino da stoccare</option>
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="massa-colore">Colore vino</label>
+              <select
+                id="massa-colore"
+                value={form.colore}
+                onChange={(e) => aggiornaCampo("colore", e.target.value)}
+              >
+                <option value="ROSSO">Rosso</option>
+                <option value="BIANCO">Bianco</option>
+                <option value="ROSATO">Rosato</option>
               </select>
             </div>
           </div>
