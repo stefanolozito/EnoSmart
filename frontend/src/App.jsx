@@ -48,6 +48,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    document.body.classList.remove("tema-manager", "tema-enologo");
+    if (utente?.ruolo === "MANAGER") document.body.classList.add("tema-manager");
+    if (utente?.ruolo === "ENOLOGO") document.body.classList.add("tema-enologo");
+    return () => document.body.classList.remove("tema-manager", "tema-enologo");
+  }, [utente?.ruolo]);
+
+  useEffect(() => {
     if (!utente || utente.cambio_password_richiesto) {
       setAllarmiGlobali([]);
       return undefined;

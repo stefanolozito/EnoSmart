@@ -22,6 +22,14 @@ body {
   overflow-x: clip;
 }
 
+body.tema-manager {
+  --bg: #f7f0f2;
+}
+
+body.tema-enologo {
+  --bg: #f0f6f1;
+}
+
 .auth-page {
   min-height: 100vh;
   display: flex;
