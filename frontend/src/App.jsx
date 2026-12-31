@@ -111,7 +111,11 @@ export default function App() {
           <img
             src="/logo-enosmart.png"
             alt="Logo EnoSmart"
-            className="brand-logo"
+            className={
+              utente.ruolo === "ENOLOGO"
+                ? "brand-logo brand-logo-enologo"
+                : "brand-logo"
+            }
           />
           <div>
             <h1 className="auth-title">EnoSmart</h1>
