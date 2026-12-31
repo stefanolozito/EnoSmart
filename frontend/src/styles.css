@@ -196,7 +196,7 @@ body {
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 0 1rem;
 }
 
@@ -330,7 +330,7 @@ body {
 
 .serbatoi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
   gap: 1rem;
   margin-top: 0.75rem;
 }
@@ -343,6 +343,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
+  min-width: 0;
 }
 
 .tank-card-rimosso {
@@ -351,6 +352,7 @@ body {
 
 .tank-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -444,7 +446,7 @@ body {
 
 .telemetry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
   gap: 1rem;
 }
 
@@ -456,6 +458,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
+  min-width: 0;
 }
 
 .telemetry-card-alarm {
@@ -465,7 +468,7 @@ body {
 
 .telemetry-metrics {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
   gap: 0.75rem;
 }
 
@@ -560,7 +563,7 @@ body {
 
 .dash-tanks-mini {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(125px, 100%), 1fr));
   gap: 0.65rem;
 }
 
@@ -831,6 +834,8 @@ body {
   background: var(--surface);
   color: var(--text);
   font-size: 0.86rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .filter-bar input {
@@ -839,7 +844,7 @@ body {
 
 .profile-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
